@@ -4,10 +4,10 @@
 # (CI's RUNNER_TOOL_CACHE, or ~/.cache/agentic-tools locally) on first use
 # and prepends it to PATH — CI and local runs get the exact same toolchain.
 
-GO_VERSION=1.26.5
+GO_VERSION=1.26.12
 # Official checksum from https://go.dev/dl/ — the toolchain runs everything
 # else, so it gets verified, not just pinned.
-GO_SHA256=5c2c3b16caefa1d968a94c1daca04a7ca301a496d9b086e17ad77bb81393f053
+GO_SHA256=625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
 
 ensure_go() {
   local dir="$TOOL_CACHE/go/$GO_VERSION" tarball
