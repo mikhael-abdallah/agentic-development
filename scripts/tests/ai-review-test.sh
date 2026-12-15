@@ -11,6 +11,12 @@ set -euo pipefail
 # itself, so start from a known-clean environment.
 unset SKIP_AI_REVIEW SKIP_GUARDS
 
+# Fail before the first git init if shell-lint leaked the hook's repository.
+if [ -n "${GIT_DIR:-}${GIT_WORK_TREE:-}${GIT_COMMON_DIR:-}${GIT_INDEX_FILE:-}" ]; then
+  echo "FAIL: test repositories inherited Git paths from the caller" >&2
+  exit 1
+fi
+
 repo_root=$(git rev-parse --show-toplevel)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
