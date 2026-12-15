@@ -218,12 +218,6 @@ jobs:
           # about a known bug in it. Worth seeing when a dependency is added,
           # not worth failing a merge over.
           warn-on-openssf-scorecard-level: 3
-          # The same suppression osv-scanner.toml carries, with the reasoning
-          # and the expiry date. Two scanners see this advisory, so silencing
-          # it in one place only would just move which check goes red.
-          # ratchet-check counts the entries here so the list cannot grow
-          # quietly.
-          allow-ghsas: GHSA-mh99-v99m-4gvg
 
   web-lint:
     runs-on: [self-hosted, linux, agentic]

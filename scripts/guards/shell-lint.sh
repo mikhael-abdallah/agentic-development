@@ -19,6 +19,13 @@ bin=$(fetch_tool shellcheck "$SHELLCHECK_VERSION" \
   -xJ)
 "$bin" scripts/*.sh scripts/guards/*.sh scripts/tests/*.sh .githooks/*
 
+# A pre-push hook in a linked worktree inherits absolute Git paths. Clear
+# repository-local variables before the suites create their own repositories,
+# or their fixture commits can land on the branch being pushed.
+git_env=$(git rev-parse --local-env-vars)
+mapfile -t git_vars <<< "$git_env"
+unset "${git_vars[@]}"
+
 # Every file in scripts/tests/ runs, rather than a hand-listed few — a new
 # test suite is picked up by existing, and cannot be left orphaned.
 for suite in scripts/tests/*.sh; do

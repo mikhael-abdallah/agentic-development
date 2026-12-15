@@ -11,7 +11,7 @@
 # ran is an artifact nothing has checked.
 
 # --- the engine --------------------------------------------------------------
-FROM golang:1.26.5-alpine@sha256:0178a641fbb4858c5f1b48e34bdaabe0350a330a1b1149aabd498d0699ff5fb2 AS engine
+FROM golang:1.26.12-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd AS engine
 
 WORKDIR /src/engine
 # No separate manifest layer ahead of this one. The usual reason for it is to
@@ -27,10 +27,10 @@ RUN CGO_ENABLED=0 GOFLAGS=-mod=readonly \
   go build -trimpath -ldflags="-s -w" -o /out/engined ./cmd/engined
 
 # --- the web app -------------------------------------------------------------
-FROM node:24.18.1-alpine@sha256:f70403e87646dc51b45295f4b8b70cdad0b63d2297c4c9899119b03f7af7a6b3 AS web
+FROM node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS web
 
 WORKDIR /src/web
-COPY web/package.json web/package-lock.json ./
+COPY web/package.json web/package-lock.json web/.npmrc ./
 # npm ci, not npm install: it installs the lockfile exactly and fails if
 # package.json and the lockfile disagree, which is the property that makes this
 # build reproducible rather than merely repeatable.

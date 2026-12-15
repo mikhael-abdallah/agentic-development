@@ -5,10 +5,10 @@
 # when node_modules already matches the lockfile, and shared by the jobs of
 # one CI run rather than installed once per job).
 
-NODE_VERSION=24.18.1
-# Official checksum from https://nodejs.org/dist/v24.18.1/SHASUMS256.txt —
+NODE_VERSION=24.24.0
+# Official checksum from https://nodejs.org/dist/v24.24.0/SHASUMS256.txt —
 # the toolchain runs everything else, so it gets verified, not just pinned.
-NODE_SHA256=9f5eb6ac21845a66c493c91a253b1da32fd684e89e9b7202d4936982336be4ca
+NODE_SHA256=dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937
 
 ensure_node() {
   local dir="$TOOL_CACHE/node/$NODE_VERSION" tarball
