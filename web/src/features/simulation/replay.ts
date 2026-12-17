@@ -1,14 +1,17 @@
+import type { Design } from "@/lib/design";
 import type { Topology, Workload } from "@/lib/topology";
 import { ask } from "./client";
+
+const steady = { id: "none", title: "Steady traffic", hint: "Compare routing and request policies without a fault." } as const;
 
 export const incidents = [
   { id: "surge", title: "Traffic spike", hint: "Traffic rises to 10× the base rate, then returns to normal." },
   { id: "slow", title: "Slow service", hint: "The selected service takes 10× longer on average.", kind: "service" },
   { id: "expiry", title: "Cache stampede", hint: "All keys expire together. Each successful fetch warms one key.", kind: "cache" },
   { id: "outage", title: "Database outage", hint: "The first shard loses its primary. Replicas can still serve reads.", kind: "database" },
-  { id: "storm", title: "Retry storm", hint: "A 10× spike fills queues. Two immediate retries amplify rejections." },
-  { id: "cascade", title: "Cascading failure", hint: "A slow service triggers retries that spill into the other pool.", kind: "service" },
-  { id: "none", title: "Steady traffic", hint: "Compare routing and request policies without a fault." },
+  { id: "storm", title: "Retry storm", hint: "Traffic rises 10×. Enable retries to measure how they amplify rejections." },
+  { id: "cascade", title: "Cascading failure", hint: "One service slows down 10×. Try retries across multiple destinations.", kind: "service" },
+  steady,
 ] as const;
 
 export type Incident = (typeof incidents)[number];
@@ -23,6 +26,7 @@ export interface Policy {
 }
 
 export interface Arm {
+  positions?: Design["positions"];
   label: string;
   topology: Topology;
   target: string;
@@ -86,8 +90,11 @@ export function targets(topology: Topology, incident: Incident) {
   return topology.nodes.filter(n => "kind" in incident && n.kind === incident.kind);
 }
 
-export function capture(arm: Arm, topology: Topology, incident: Incident, label: string): Arm {
-  return { ...arm, topology, label, target: targets(topology, incident)[0]?.id ?? "" };
+export function capture(arm: Arm, design: Design, incident: Incident, label: string): Arm {
+  const { topology, positions } = design;
+  const options = targets(topology, incident);
+  const target = options.find(n => n.id === arm.target) ?? options[0];
+  return { ...arm, topology, positions, label, target: target?.id ?? "" };
 }
 
 const base: Policy = { balance: "roundRobin", retry: "", coalesce: false, breaker: false, hedgeMs: 0, inflight: 0, shards: 1 };
@@ -104,13 +111,19 @@ function policies(id: Incident["id"]): [Policy, Policy] {
   return [base, least];
 }
 
+export function fromCanvas(design: Design, workload: Workload): Pair {
+  const policy = { ...base, balance: "" };
+  const arm = { topology: design.topology, positions: design.positions, target: "", label: "Canvas", policy };
+  // The canvas applies immutable updates. Each edit replaces only its own arm.
+  return { a: arm, b: { ...arm }, workload, customTopology: true, incident: steady, start: 25, end: 60 };
+}
+
 export function choose(pair: Pair, incident: Incident): Pair {
-  const [a, b] = policies(incident.id);
-  return {
-    ...pair, incident,
-    a: { ...capture(pair.a, pair.a.topology, incident, pair.a.label), policy: a },
-    b: { ...capture(pair.b, pair.b.topology, incident, pair.b.label), policy: b },
-  };
+  function retarget(arm: Arm) {
+    const options = targets(arm.topology, incident);
+    return { ...arm, target: options.find(n => n.id === arm.target)?.id ?? options[0]?.id ?? "" };
+  }
+  return { ...pair, incident, a: retarget(pair.a), b: retarget(pair.b) };
 }
 
 export function demo(incident: Incident = incidents[0]): Pair {
