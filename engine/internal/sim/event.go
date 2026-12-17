@@ -33,6 +33,7 @@ type event struct {
 	station string
 	server  int
 	req     *request
+	invoke  func() // Scheduled callback for an incident replay.
 }
 
 // eventQueue orders pending events by when they happen.
@@ -66,6 +67,7 @@ func (q *eventQueue) Push(x any) { *q = append(*q, x.(event)) }
 func (q *eventQueue) Pop() any {
 	old := *q
 	last := old[len(old)-1]
+	old[len(old)-1] = event{}
 	*q = old[:len(old)-1]
 	return last
 }

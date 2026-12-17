@@ -19,6 +19,8 @@ import (
 // NodeKind is.
 type station struct {
 	id string
+	// Hash once during replay setup, outside the per-request path.
+	replayHash uint64
 	// next is where a served request goes. Empty means it completes here.
 	// More than one entry means something has to choose — see route.
 	next []string
