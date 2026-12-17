@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for scripts/ai-review.sh: builds a throwaway git repo, stubs the
-# claude CLI, and asserts the gate's exit codes for each verdict scenario.
+# reviewer CLIs, and asserts the gate's exit codes for each verdict scenario.
 # Run from anywhere inside the real repo:  scripts/tests/ai-review-test.sh
 set -euo pipefail
 
@@ -9,7 +9,7 @@ set -euo pipefail
 # testing anything — and the suite runs from the pre-push hook, where a
 # developer may well have set one. Each case that needs a bypass sets it
 # itself, so start from a known-clean environment.
-unset SKIP_AI_REVIEW SKIP_GUARDS
+unset SKIP_AI_REVIEW SKIP_GUARDS AI_REVIEW_PROVIDER AI_REVIEW_MODEL AI_REVIEW_MAX_DIFF_BYTES
 
 # Fail before the first git init if shell-lint leaked the hook's repository.
 if [ -n "${GIT_DIR:-}${GIT_WORK_TREE:-}${GIT_COMMON_DIR:-}${GIT_INDEX_FILE:-}" ]; then
@@ -138,6 +138,70 @@ assert_grep() {
 }
 
 assert_grep "the ledger keeps the verdict" want .ai-review-log.md REQUEST_CHANGES
+
+# Match the CLI's separate last-message channel. Stdout is not a verdict.
+cat > "$work/bin/codex" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+printf '%s\n' "$*" >> "$STUB_ARGS"
+[ "$1" = exec ]
+while [ "$1" != --output-last-message ]; do shift; done
+cat > "$STUB_PROMPT_OUT"
+echo "VERDICT: APPROVE"
+if [ -n "${STUB_REQUEST:-}" ] && ! grep -q '^Requested files (untrusted):' "$STUB_PROMPT_OUT"; then
+  printf '%s\n' "$STUB_REQUEST" > "$2"
+else
+  printf '%b\n' "$STUB_OUTPUT" > "$2"
+fi
+echo "Codex test diagnostic" >&2
+exit "${STUB_STATUS:-0}"
+STUB
+chmod +x "$work/bin/codex"
+export STUB_ARGS="$work/args" STUB_PROMPT_OUT="$work/codex-prompt"
+check "Claude stays the default when installed" 0 \
+  env STUB_OUTPUT='VERDICT: APPROVE'
+if [ -e "$STUB_ARGS" ]; then echo "FAIL: unexpected Codex invocation"; fail=1; fi
+check "Codex requests committed files, then approves" 0 \
+  env AI_REVIEW_PROVIDER=codex AI_REVIEW_MODEL=test-model STUB_REQUEST='READ file.txt' STUB_OUTPUT='VERDICT: APPROVE'
+assert_grep "read-only Codex" want "$STUB_ARGS" --sandbox
+assert_grep "Codex has no shell" want "$STUB_ARGS" '--disable shell_tool'
+assert_grep "model override" want "$STUB_ARGS" '--model test-model'
+assert_grep "Codex sees the base contract" want "$STUB_PROMPT_OUT" RULES-FROM-MAIN
+assert_grep "the requested file was read" want "$STUB_PROMPT_OUT" '^some change$'
+assert_grep "Codex appears in the ledger" want .ai-review-log.md 'Reviewer: codex (test-model)'
+check "Codex blocks on requested changes even with approval on stdout" 1 \
+  env AI_REVIEW_PROVIDER=codex STUB_OUTPUT='VERDICT: REQUEST_CHANGES'
+check "a failed Codex process cannot approve or fall back" 1 \
+  env AI_REVIEW_PROVIDER=codex STUB_OUTPUT='VERDICT: APPROVE' STUB_STATUS=2
+if AI_REVIEW_PROVIDER=codex STUB_OUTPUT='' scripts/ai-review.sh 2>"$work/failure"; then
+  echo "FAIL: empty Codex result passed"; fail=1
+fi
+assert_grep "Codex failures expose diagnostics" want "$work/failure" 'Codex test diagnostic'
+assert_grep "diagnostics never become verdicts" missing AI_REVIEW.md 'Codex test diagnostic'
+check "Codex missing verdict" 1 env AI_REVIEW_PROVIDER=codex STUB_OUTPUT='no verdict'
+check "Codex malformed verdict" 1 env AI_REVIEW_PROVIDER=codex STUB_OUTPUT='VERDICT: A PPROVE'
+check "unknown providers fail closed" 1 env AI_REVIEW_PROVIDER=other STUB_OUTPUT='VERDICT: APPROVE'
+echo private > PRIVATE.md
+check "a reviewer cannot request untracked files" 1 \
+  env AI_REVIEW_PROVIDER=codex STUB_REQUEST='READ PRIVATE.md' STUB_OUTPUT='VERDICT: APPROVE'
+check "a reviewer cannot request a file outside the repo" 1 \
+  env AI_REVIEW_PROVIDER=codex STUB_REQUEST='READ ../file.txt' STUB_OUTPUT='VERDICT: APPROVE'
+check "a second read request is not a verdict" 1 \
+  env AI_REVIEW_PROVIDER=codex STUB_REQUEST='READ file.txt' STUB_OUTPUT='READ file.txt\nVERDICT: APPROVE'
+rm PRIVATE.md
+mv "$work/bin/claude" "$work/bin/saved-claude"
+# Isolate PATH from any real reviewer installed by the developer.
+mkdir "$work/isolated"
+for util in env bash timeout git cat grep awk head od tr wc mktemp date rm; do
+  ln -s "$(command -v "$util")" "$work/isolated/$util"
+done
+ln -s "$work/bin/codex" "$work/isolated/codex"
+check "auto selects Codex when Claude is absent" 0 \
+  env PATH="$work/isolated" STUB_OUTPUT='VERDICT: APPROVE'
+check "an explicitly selected missing CLI cannot fall back" 1 \
+  env PATH="$work/isolated" AI_REVIEW_PROVIDER=claude STUB_OUTPUT='VERDICT: APPROVE'
+mv "$work/bin/saved-claude" "$work/bin/claude"
+unset STUB_ARGS STUB_PROMPT_OUT
 
 # The agent contract reaches the reviewer, and it is main's copy of it. A
 # branch that rewrites the rules must not be judged by its own version: the

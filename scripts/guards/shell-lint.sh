@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Guard: shell scripts lint clean (shellcheck) and the ai-review gate's
-# test suite passes (with a stubbed claude — no real reviewer involved).
+# test suite passes (with stubbed reviewers — no real reviewer involved).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck disable=SC1091

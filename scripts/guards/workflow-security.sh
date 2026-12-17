@@ -29,6 +29,8 @@ if [ -z "${GH_TOKEN:-}" ]; then
   # force-pushed over or its repository archived. Say so instead.
   echo "guards: no GitHub token available — running zizmor without its online" \
     "audits (stale/impostor action refs are NOT checked in this run)" >&2
+  # An empty GH_TOKEN still counts as an invalid --gh-token for zizmor.
+  unset GH_TOKEN
   args+=(--no-online-audits)
 fi
 "$bin" "${args[@]}" .github/workflows/
