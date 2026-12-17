@@ -21,8 +21,9 @@ const (
 
 // simulateRequest is a design and the load to put it under.
 type simulateRequest struct {
-	Topology model.Topology `json:"topology"`
-	Workload model.Workload `json:"workload"`
+	Experiment *sim.Plan      `json:"experiment,omitempty"`
+	Topology   model.Topology `json:"topology"`
+	Workload   model.Workload `json:"workload"`
 }
 
 // simulateResponse is a Result on the wire.
@@ -71,6 +72,15 @@ func simulate(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := affordable(req.Workload); err != nil {
 		writeError(w, http.StatusRequestEntityTooLarge, err.Error())
+		return
+	}
+	if req.Experiment != nil {
+		result, err := sim.Replay(req.Topology, req.Workload, *req.Experiment)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
 		return
 	}
 	res, err := sim.Run(req.Topology, req.Workload)
