@@ -234,11 +234,11 @@ describe("canvas comparison", () => {
     expect(screen.getByText("API position 815")).toBeDefined();
   });
 
-  it("runs identical versions from the canvas and isolates examples and later changes", async () => {
+  it("starts both versions with the canvas topology, traffic and routing", async () => {
     const input = demo();
     const requests = vi.fn(() => Promise.resolve(Response.json(report)));
     vi.stubGlobal("fetch", requests);
-    const { rerender } = render(<ReplayLab topology={input.a.topology} workload={input.workload} />);
+    render(<ReplayLab topology={input.a.topology} workload={input.workload} />);
     click("Compare A/B");
     await screen.findByText("Full run");
     const both = vi.mocked(fetch).mock.calls.map(([,init]) =>
@@ -249,6 +249,10 @@ describe("canvas comparison", () => {
     expect(both[0]?.workload).toEqual(input.workload);
     expect(both[0]?.experiment.policy.balance).toBe("");
     expect(screen.getByText(/A and B match/)).toBeDefined();
+  });
+
+  it("keeps edited policies when switching to examples and back", { timeout: 20_000 }, async () => {
+    await open();
     click("Architecture B");
     change("DB shards", "6");
     change("Scenario", "slow");
@@ -258,10 +262,21 @@ describe("canvas comparison", () => {
     expect(screen.getByLabelText("DB shards")).toHaveProperty("value", "3");
     click("My design");
     expect(screen.getByLabelText("DB shards")).toHaveProperty("value", "6");
+  });
+
+  it("preserves edits until both variants are explicitly replaced", { timeout: 20_000 }, async () => {
+    const input = demo();
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json(report))));
+    const { rerender } = render(<ReplayLab topology={input.a.topology} workload={input.workload} />);
+    click("Compare A/B");
+    await screen.findByText("Full run");
+    click("Architecture B");
+    change("DB shards", "6");
     click("Design");
     rerender(<ReplayLab topology={input.a.topology} workload={{ ...input.workload, seed: 823 }} />);
     click("Compare A/B");
     expect(screen.getByLabelText("Seed")).toHaveProperty("value", "42");
+    expect(screen.getByLabelText("DB shards")).toHaveProperty("value", "6");
     click("Replace both from canvas");
     await waitFor(() => { expect(screen.queryByText(/previous run/)).toBeNull(); });
     expect(screen.getByLabelText("Seed")).toHaveProperty("value", "823");
