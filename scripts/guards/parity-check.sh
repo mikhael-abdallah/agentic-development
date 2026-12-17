@@ -107,7 +107,6 @@ fi
 declare -A NO_SUITE=(
   [dup-check]="the one branch is a missing-npx check that exits 1 with a message — it cannot take a silent path"
   [shell-lint]="the loop body is \"\$suite\", so an empty glob runs a nonexistent file and fails loudly rather than skipping"
-  [workflow-security]="the one branch chooses zizmor's flags and prints which audits it dropped"
   [go-env]="toolchain bootstrap: every branch ends in a checksum comparison, which fails hard"
 )
 
