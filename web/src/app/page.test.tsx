@@ -184,11 +184,11 @@ function click(name: string | RegExp) {
 async function edit(side: string) {
   click("Edit " + side);
   const editor = screen.getByRole("region", { name: "Edit architecture " + side });
-  await waitFor(() => { expect(editor.querySelectorAll(".react-flow__node")).toHaveLength(6); }, { timeout: 15000 });
+  await waitFor(() => { expect(editor.querySelectorAll(".react-flow__node")).toHaveLength(6); }, { timeout: 15_000 });
   return editor;
 }
 
-it("visually edits each side, validates incomplete wiring and leaves the source alone", async () => {
+async function openComparison() {
   const { a, workload } = demo();
   const runs: Topology[] = [];
   const total = { completed: 1, arrivals: 1, time: 1, rate: 1, p50: 2, p95: 2, p99: 2, queue: 0, util: 1 };
@@ -202,30 +202,43 @@ it("visually edits each side, validates incomplete wiring and leaves the source 
   }));
   render(<Home />);
   fireEvent.click(await screen.findByText("A saved system"));
-  await screen.findByText("API East", {}, { timeout: 15000 });
+  await screen.findByText("API East", {}, { timeout: 15_000 });
   click("Compare A/B");
   await screen.findByText("Full run");
+  return { original: a.topology, runs };
+}
+
+// These flows load the lazy canvas several times. Allow the individual
+// 15-second canvas waits to report which surface failed to appear on CI.
+it("rejects incomplete wiring in A and discards the draft on cancel", { timeout: 20_000 }, async () => {
+  await openComparison();
   const aEditor = await edit("A");
   fireEvent.click(within(aEditor).getByRole("button", { name: /^Cache/ }));
   click("Done");
   expect(screen.getByRole("button", { name: "Apply to A" })).toHaveProperty("disabled", true);
   click("Cancel");
+  const next = await edit("A");
+  fireEvent.click(within(next).getByText("API West"));
+  fireEvent.change(within(next).getByLabelText("Instances"), { target: { value: "7" } });
+  click("Done");
+  click("Apply to A");
+  expect(screen.getByText(/worker · Service · Instances/)).toBeDefined();
+});
+
+it("runs an edited B independently of A and the source canvas", { timeout: 20_000 }, async () => {
+  const { original, runs } = await openComparison();
   const bEditor = await edit("B");
   fireEvent.click(within(bEditor).getByText("API East"));
-  fireEvent.change(screen.getByLabelText("Instances"), { target: { value: "9" } });
+  fireEvent.change(within(bEditor).getByLabelText("Instances"), { target: { value: "9" } });
   click("Done");
   click("Apply to B");
   expect(screen.getByText(/api · Service · Instances/)).toBeDefined();
   expect(screen.getByText(/previous run/)).toBeDefined();
   click("Run comparison");
   await waitFor(() => { expect(screen.queryByText(/previous run/)).toBeNull(); });
-  expect(runs.at(-2)).toEqual(a.topology);
+  expect(runs.at(-2)).toEqual(original);
   expect(runs.at(-1)?.nodes.find(n => n.id === "api")?.service?.instances).toBe(9);
-  const next = await edit("A");
-  fireEvent.click(within(next).getByText("API West"));
-  click("Done");
-  click("Apply to A");
   click("Design");
-  fireEvent.click(await screen.findByText("API East", {}, { timeout: 15000 }));
+  fireEvent.click(await screen.findByText("API East", {}, { timeout: 15_000 }));
   expect(screen.getByLabelText("Instances")).toHaveProperty("value", "3");
 });
