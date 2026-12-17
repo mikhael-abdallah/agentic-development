@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { encodeNode } from "@/lib/clipboard";
+import { newNode } from "@/lib/topology";
 
 import Home from "./page";
 
@@ -46,6 +48,19 @@ async function pageWithCanvas(): Promise<HTMLElement> {
 }
 
 describe("Home", () => {
+  it("suspends canvas paste in Compare A/B and restores it in Design", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json([]))));
+    const container = await pageWithCanvas();
+    const data = { getData: () => encodeNode(newNode("cache", "cache")) };
+    const compare = screen.getByRole("button", { name: "Compare A/B" });
+    fireEvent.click(compare);
+    expect(fireEvent.paste(compare, { clipboardData: data })).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Design" }));
+    expect(container.querySelectorAll(".react-flow__node")).toHaveLength(1);
+    expect(fireEvent.paste(document, { clipboardData: data })).toBe(false);
+    await waitFor(() => { expect(container.querySelectorAll(".react-flow__node")).toHaveLength(2); });
+  });
+
   it("renders the simulator heading", () => {
     render(<Home />);
     expect(

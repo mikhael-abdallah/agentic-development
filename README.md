@@ -96,6 +96,20 @@ cd engine && go run ./cmd/engined -addr :8080     # the API, on :8080
 with `NEXT_PUBLIC_ENGINE_URL=http://localhost:8080` in `web/.env.local` so the
 app knows where the engine went.
 
+### Paired incident replays
+
+Open **Compare A/B** to run the two examples under the same incident. For your own designs, select A and choose **Use canvas**, edit the topology in **Design**, then repeat for B. Each capture updates the shared workload. Pick an incident, check the targets and choose **Run comparison**. Inspect a chart to see all six metrics for that interval.
+
+To compare designs through the API, POST each to `/simulate` with the same workload, seed and optional `experiment` field. Map the target to the corresponding component ID in each design.
+
+For example, use `{"incident":"slow","target":"api","start":25,"end":60,"policy":{"balance":"leastConnections","shards":2,"breaker":true,"hedgeMs":20}}`.
+
+- Times are percentages after warmup. Use `none`, `surge` (10× traffic), `slow` (10× service time), `outage` (primary of shard zero down) or `expiry` (flush once, refill per key, then resume the configured hit ratio). A quarter of requests target a hot key.
+- Use `roundRobin`, `leastConnections`, `random`, `hash` (64 virtual nodes per target) or omit the override. Reads can use replicas. Each of 1–16 shards has its own primary and read pools.
+- Allow two retries with `immediate` or jittered `backoff`. The breaker trips after five failures and probes after 1 s. A hedge duplicates a pending read once. Late responses consume capacity.
+- Each of 40 frames counts events by time, including completions of warmup work. Work stops at the horizon. Latency percentiles (ms) cover successful completions only. Rate is completions/s. Queue depth averages all waiting work. Utilization is the highest mean occupancy of any pool over the selected interval or measurement window.
+- Routing cannot change the arrival and operation stream. Keep IDs stable for paired service draws. Replays support up to 64 components, 256 operations and 256-byte IDs and operation names.
+
 ## Roadmap
 
 First project: an interactive **system design simulator** — drag components onto a canvas (databases, caches, queues), set a target load, and watch simulated latency/throughput expose the bottlenecks. Structure and boundaries are specified up front in [ARCHITECTURE.md](ARCHITECTURE.md), so both the agents and the guardrails know where every file belongs.

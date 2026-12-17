@@ -8,6 +8,7 @@ import { SettingsDialog } from "@/features/inspector/SettingsDialog";
 import { Palette } from "@/features/palette/Palette";
 import { Library } from "@/features/simulation/Library";
 import { SimulationPanel } from "@/features/simulation/SimulationPanel";
+import { ReplayLab } from "@/features/simulation/ReplayLab";
 import { contractsOf } from "@/lib/describe";
 import { type NodeKind, type Workload, defaultWorkload } from "@/lib/topology";
 
@@ -37,38 +38,36 @@ export default function Home() {
 
   return (
     <main className="workspace">
-      <header className="workspace__header">
-        <h1>System Design Simulator</h1>
-        <p>Assemble a system, then put load through it and watch where the queue forms.</p>
-      </header>
-      <div className="workspace__body">
-        <Palette onAdd={addAndEdit} />
-        <DesignCanvas
-          controller={controller}
-          onEdit={() => {
-            setEditing(true);
-          }}
-        />
-        <div className="workspace__side">
-          <SimulationPanel
-            topology={controller.design.topology}
-            workload={workload}
-            onWorkloadChange={setWorkload}
-          />
-          <Library
-            topology={controller.design.topology}
-            onLoad={(design, offered) => {
-              controller.load(design);
-              // Only when the thing loaded came with one. A saved design is a
-              // topology and nothing else, and replacing a tuned load with a
-              // default nobody asked for would be the same defect in reverse.
-              if (offered !== undefined) {
-                setWorkload(offered);
-              }
+      <ReplayLab topology={controller.design.topology} workload={workload}>
+        <div className="workspace__body">
+          <Palette onAdd={addAndEdit} />
+          <DesignCanvas
+            controller={controller}
+            onEdit={() => {
+              setEditing(true);
             }}
           />
+          <div className="workspace__side">
+            <SimulationPanel
+              topology={controller.design.topology}
+              workload={workload}
+              onWorkloadChange={setWorkload}
+            />
+            <Library
+              topology={controller.design.topology}
+              onLoad={(design, offered) => {
+                controller.load(design);
+                // Only when the thing loaded came with one. A saved design is a
+                // topology and nothing else, and replacing a tuned load with a
+                // default nobody asked for would be the same defect in reverse.
+                if (offered !== undefined) {
+                  setWorkload(offered);
+                }
+              }}
+            />
+          </div>
         </div>
-      </div>
+      </ReplayLab>
       <SettingsDialog
         node={selected}
         operations={workload.operations.map((operation) => operation.name)}

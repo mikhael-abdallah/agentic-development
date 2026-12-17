@@ -62,7 +62,7 @@ interface SimulationBody {
  * client" is a sentence someone can act on, where "400" is not. Losing it and
  * showing the status instead is how a well-designed API becomes a blank stare.
  */
-async function ask(path: string, init: RequestInit): Promise<unknown> {
+export async function ask(path: string, init: RequestInit): Promise<unknown> {
   let response: Response;
   try {
     response = await fetch(`${ENGINE}${path}`, init);

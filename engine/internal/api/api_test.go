@@ -264,3 +264,28 @@ func TestServeReportsAnAddressItCannotUse(t *testing.T) {
 		t.Fatal("Serve() hung on an address it could never bind")
 	}
 }
+
+func TestExperimentRequest(t *testing.T) {
+	t.Parallel()
+	body := strings.TrimSuffix(design, "}") + `,"experiment":{"incident":"none","start":20,"end":60,"policy":{"shards":1}}}`
+	rec := post(t, body)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"frames"`) {
+		t.Fatalf("unexpected replay: %s", rec.Body)
+	}
+	for _, invalid := range []string{
+		`{}`, `{"end":50}`, `{"incident":"none","end":50,"policy":{"shards":1,"balance":"invalid"}}`,
+		`{"incident":"none","end":50,"policy":{"shards":1,"retry":"invalid"}}`,
+		`{"incident":"invalid","end":50,"policy":{"shards":1}}`,
+		`{"incident":"outage","target":"api","end":50,"policy":{"shards":1}}`,
+		`{"incident":"outage","end":50,"policy":{"shards":1}}`,
+	} {
+		bad := strings.TrimSuffix(design, "}") + `,"experiment":` + invalid + "}"
+		if post(t, bad).Code != http.StatusBadRequest {
+			t.Fatalf("accepted invalid experiment %s", invalid)
+		}
+	}
+	surge := strings.Replace(body, "none", "surge", 1)
+	if post(t, strings.Replace(surge, `"rateRps": 100`, `"rateRps": 12000`, 1)).Code != http.StatusBadRequest {
+		t.Fatal("accepted a surge over the replay request budget")
+	}
+}
