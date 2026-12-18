@@ -11,3 +11,6 @@
 .cap-history th { position:sticky; top:0; background:#242730 }
 .cap-pass { color:#83e0bf }
 .cap-fail { color:#ffa7a2 }
+.challenge-actions { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center }
+.challenge-actions a { color:var(--rp-gold) }
+.challenge-actions button:nth-child(odd) { color:#edeff3; background:#303640 }

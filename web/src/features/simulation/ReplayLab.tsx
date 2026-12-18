@@ -8,6 +8,7 @@ import { CapacityPanel } from "./CapacityPanel";
 import { ReplicationLab } from "./ReplicationLab";
 import { ReplayCharts } from "./ReplayCharts";
 import { Differences } from "./Differences";
+import { ShortenerChallenge } from "./ShortenerChallenge";
 import { invalid } from "./experiment";
 import { Transfer } from "./Transfer";
 import "./replay.css";
@@ -304,6 +305,7 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
         </div>
       </form>
       <section className="rp-output" aria-label="Replay results" aria-busy={busy}>
+        <ShortenerChallenge />
         <Differences pair={pair} edit={Editor ? edit : undefined} examples={examples} />
         <CapacityPanel pair={pair} disabled={busy} issueFor={variant => capacityIssue(pair, variant)} accept={set} />
         <ReplicationLab pair={pair} />
