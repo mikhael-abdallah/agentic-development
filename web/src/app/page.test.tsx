@@ -100,9 +100,9 @@ describe("Home", () => {
   // dialog, rather than a panel down the side that could be about anything.
   it("brings up the settings of a component that is clicked", async () => {
     const container = await pageWithCanvas();
-    expect(container.querySelector("dialog")?.open).toBe(false);
+    expect(container.querySelector<HTMLDialogElement>("dialog.settings")?.open).toBe(false);
     fireEvent.click(container.querySelectorAll(".react-flow__node")[0] ?? container);
-    expect(container.querySelector("dialog")?.open).toBe(true);
+    expect(container.querySelector<HTMLDialogElement>("dialog.settings")?.open).toBe(true);
     expect(screen.getByRole("heading", { name: "Client" })).toBeDefined();
   });
 
@@ -113,11 +113,11 @@ describe("Home", () => {
     const container = await pageWithCanvas();
     fireEvent.click(screen.getByRole("button", { name: /Service/ }));
     await waitFor(() => {
-      expect(container.querySelector("dialog")?.open).toBe(true);
+      expect(container.querySelector<HTMLDialogElement>("dialog.settings")?.open).toBe(true);
     });
     expect(screen.getByLabelText("Instances")).toHaveProperty("value", "1");
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(container.querySelector("dialog")?.open).toBe(false);
+    expect(container.querySelector<HTMLDialogElement>("dialog.settings")?.open).toBe(false);
   });
 
   // The library and the run settings are siblings, and the load is the one
