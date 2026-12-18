@@ -3,7 +3,8 @@
 import { Activity, memo, type ComponentType, type PropsWithChildren, useEffect, useRef, useState } from "react";
 import { layoutOf, type Design, whyNotRun } from "@/lib/design";
 import type { Topology, Workload } from "@/lib/topology";
-import { capture, choose, compare, demo, fromCanvas, incidents, targets, type Arm, type Pair, type Policy } from "./replay";
+import { capture, choose, compare, demo, fromCanvas, incidents, steady, targets, type Arm, type Pair, type Policy } from "./replay";
+import { CapacityPanel } from "./CapacityPanel";
 import { ReplayCharts } from "./ReplayCharts";
 import { Differences } from "./Differences";
 import { invalid } from "./experiment";
@@ -243,6 +244,15 @@ function Sources({ space }: Readonly<{ space: ReturnType<typeof useWorkspace> }>
   </div>;
 }
 
+// Keep the selected policy in its named slot. A steady search ignores
+// the incident and the other arm, even when that arm is being edited.
+const neutral = demo(steady).a;
+function capacityIssue(pair: Pair, side: "A" | "B") {
+  const a = side === "A" ? pair.a : neutral;
+  const b = side === "B" ? pair.b : neutral;
+  return invalid({ ...pair, a, b, incident: steady });
+}
+
 export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
   const [open, show] = useState(false);
   const [editing, edit] = useState<Side>();
@@ -294,6 +304,7 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
       </form>
       <section className="rp-output" aria-label="Replay results" aria-busy={busy}>
         <Differences pair={pair} edit={Editor ? edit : undefined} examples={examples} />
+        <CapacityPanel pair={pair} disabled={busy} issueFor={variant => capacityIssue(pair, variant)} accept={set} />
         <Output result={result} error={error} busy={busy} pair={pair} />
       </section>
     </div>}

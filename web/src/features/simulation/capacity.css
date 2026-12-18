@@ -1,0 +1,13 @@
+.cap-panel { background:#17191f; border:1px solid #383b45; border-radius:.7rem; padding:.9rem 1rem; margin-bottom:1.4rem; min-width:0 }
+.cap-panel summary { cursor:pointer; color:var(--rp-gold); font-weight:570 }
+.cap-panel .cap-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap:.8rem }
+.cap-panel p { color:#b6becb; line-height:1.55; margin:.8rem 0; overflow-wrap:anywhere }
+.cap-panel button { padding:.7rem 1rem; background:#efc16e; color:#211909 }
+.cap-verdict { margin-top:.8rem }
+.cap-history { overflow:auto; max-height:19rem }
+.cap-history table { width:100%; font-size:.79rem; text-align:right; border-collapse:collapse; white-space:nowrap }
+.cap-history caption { text-align:left; margin:.8rem 0; white-space:normal }
+.cap-history th,.cap-history td { padding:.5rem; border-bottom:1px solid #32343c }
+.cap-history th { position:sticky; top:0; background:#242730 }
+.cap-pass { color:#83e0bf }
+.cap-fail { color:#ffa7a2 }
