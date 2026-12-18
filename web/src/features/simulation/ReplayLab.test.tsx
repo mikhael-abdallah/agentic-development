@@ -15,7 +15,7 @@ const report: Report = {
 };
 
 function click(name: string) {
-  fireEvent.click(screen.getByRole("button", { name }));
+  fireEvent.click(screen.getByText(name, { selector: "button" }));
 }
 
 function change(text: string, value: string) {
@@ -52,7 +52,7 @@ describe("paired replay", () => {
     expect(slider.getAttribute("aria-valuetext")).toBe("0.095125 seconds");
   });
 
-  it("keeps two frozen designs and offers one shared workload to both", async () => {
+  it("shows and clears the cursor across the initial six charts", async () => {
     const posts = await open();
     expect(posts).toHaveBeenCalledTimes(2);
     expect(screen.getAllByRole("slider")).toHaveLength(6);
@@ -62,6 +62,10 @@ describe("paired replay", () => {
     fireEvent.change(cursor, { target: { value: "0" } });
     expect(screen.getAllByText("—")).toHaveLength(9);
     fireEvent.pointerLeave(cursor);
+  });
+
+  it("keeps two frozen designs and offers one shared workload to both", async () => {
+    await open();
     click("Use canvas");
     click("Copy A to B");
     click("Design");
@@ -87,7 +91,7 @@ describe("paired replay", () => {
     expect(calls[1]?.experiment.policy.shards).toBe(4);
   });
 
-  it("validates fault timing and changes targets in both snapshots", async () => {
+  it("validates fault timing and edits the shared workload", async () => {
     await open();
     change("Scenario", "surge");
     change("Start (%)", "70");
@@ -96,6 +100,11 @@ describe("paired replay", () => {
     change("Base req/s", "142");
     change("Time (ms)", "7300");
     change("Seed", "91");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("retargets a new incident and hides irrelevant timing fields", async () => {
+    await open();
     change("Scenario", "outage");
     expect(screen.getByLabelText("Incident target")).toBeDefined();
     change("Scenario", "slow");
@@ -106,6 +115,10 @@ describe("paired replay", () => {
     expect(screen.queryByLabelText("End (%)")).toBeNull();
     change("Scenario", "none");
     expect(screen.queryByLabelText("Start (%)")).toBeNull();
+  });
+
+  it("can reset and run a steady example independently", async () => {
+    await open();
     click("Examples");
     await screen.findByRole("button", { name: "Run comparison" });
     change("Scenario", "none");

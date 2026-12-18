@@ -7,6 +7,8 @@ import (
 )
 
 type root struct {
+	ordinal       uint64
+	trace         *Trace
 	at            time.Duration
 	op            model.Operation
 	id            uint64
@@ -30,6 +32,7 @@ func (a attempt) key() uint64 {
 }
 
 func (r *replay) offer(q *root) {
+	r.beginTrace(q)
 	if r.measuring() {
 		r.result.Frames[r.index(r.clock)].Arrivals++
 	}
@@ -65,10 +68,12 @@ func (r *replay) launch(q *root, counter *int) {
 		}
 	}
 	a := attempt{root: q, number: q.sent, probe: r.reopen > 0}
+	r.stage(a, r.entry, "network")
 	r.later(r.entryHop, func() { r.enter(r.entry, a, func(ok bool) { r.answer(a, ok) }) })
 }
 
 func (r *replay) answer(a attempt, ok bool) {
+	r.stage(a, "", "")
 	q := a.root
 	q.active--
 	r.feedback(a, ok)
@@ -76,6 +81,9 @@ func (r *replay) answer(a attempt, ok bool) {
 		return
 	}
 	if ok {
+		if q.trace != nil {
+			q.trace.Winner = a.number
+		}
 		r.settle(q, true)
 		return
 	}
@@ -91,7 +99,11 @@ func (r *replay) answer(a attempt, ok bool) {
 	if r.plan.Policy.Retry == "backoff" {
 		delay = time.Duration(float64(25*time.Millisecond) * (0.5 + draw(q.id+q.retried)) * float64(q.retried))
 	}
-	r.later(delay, func() { r.launch(q, &r.result.Retries) })
+	r.stage(a, "client", "retry delay")
+	r.later(delay, func() {
+		r.stage(a, "", "")
+		r.launch(q, &r.result.Retries)
+	})
 }
 
 func (r *replay) feedback(a attempt, ok bool) {
@@ -120,6 +132,7 @@ func (r *replay) settle(q *root, ok bool) {
 }
 
 func (r *replay) record(q *root, ok bool) {
+	r.finishTrace(q, ok)
 	r.outcome(q, ok)
 	if !r.measuring() {
 		return
@@ -130,6 +143,7 @@ func (r *replay) record(q *root, ok bool) {
 		return
 	}
 	r.result.Frames[i].Completed++
+	r.candidates = append(r.candidates, candidate{latency: r.clock - q.at, ordinal: q.ordinal})
 	r.times[i] = append(r.times[i], r.clock-q.at)
 }
 

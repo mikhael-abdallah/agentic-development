@@ -176,3 +176,23 @@
   .rp-comparison { grid-row:2; padding:.85rem; margin:0 }
   .rp-lab .rp-output > :not(.rp-comparison) { margin:.7rem .85rem }
 }
+
+.transfer {
+  width:min(32rem,94vw); padding:1.35rem; border:1px solid #444854; border-radius:1rem;
+  background:#191b21; color:white; box-shadow:0 18px 72px #0007; font-size:.9rem;
+}
+.transfer::backdrop { background:#05060ac4 }
+.transfer .rp-row strong { font-size:1.15rem }
+.transfer p,.transfer label { line-height:1.55; margin:.85rem 0; color:#c4c9d4; overflow-wrap:anywhere }
+.transfer p[role=status] { color:#efc16e; margin-bottom:0 }
+.transfer-actions { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:.75rem 0 }
+.transfer input { border:1px solid #383c48; color:white; border-radius:.4rem; padding:.6rem; background:#101114; min-width:0; width:100%; box-sizing:border-box }
+.transfer-actions input { flex:1 1 10rem }
+.transfer input[type=file] { margin-top:.45rem }
+.transfer button { background:#30333c; color:white; padding:.55rem .7rem; white-space:normal; overflow-wrap:anywhere }
+.transfer button:hover { background:#424857 }
+.transfer button.transfer-primary { background:#efc16e; color:#191b21; font-weight:620 }
+.transfer-preview { background:#111216; padding:1rem; margin:1rem 0; border-radius:.6rem }
+.rp-top .transfer button { flex:initial }
+.rp-top .rp-switch { flex-wrap:wrap }
+.rp-top .rp-switch[hidden] { display:none }
