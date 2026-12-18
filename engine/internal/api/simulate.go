@@ -21,9 +21,10 @@ const (
 
 // simulateRequest is a design and the load to put it under.
 type simulateRequest struct {
-	Experiment *sim.Plan      `json:"experiment,omitempty"`
-	Topology   model.Topology `json:"topology"`
-	Workload   model.Workload `json:"workload"`
+	Consistency *sim.ConsistencyPlan `json:"consistency,omitempty"`
+	Experiment  *sim.Plan            `json:"experiment,omitempty"`
+	Topology    model.Topology       `json:"topology"`
+	Workload    model.Workload       `json:"workload"`
 }
 
 // simulateResponse is a Result on the wire.
@@ -61,6 +62,10 @@ func simulate(w http.ResponseWriter, r *http.Request) {
 	req, err := decode(w, r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if req.Consistency != nil {
+		consistency(w, req)
 		return
 	}
 	// The workload is validated here as well as inside Run, so that asking
@@ -150,4 +155,17 @@ func responseOf(res sim.Result) simulateResponse {
 		Nodes:      nodes,
 		Bottleneck: res.Bottleneck,
 	}
+}
+
+func consistency(w http.ResponseWriter, req simulateRequest) {
+	if req.Experiment != nil || len(req.Topology.Nodes)+len(req.Topology.Edges) > 0 || req.Workload.RateRPS != 0 || len(req.Workload.Operations) > 0 || req.Workload.Duration != 0 || req.Workload.Seed != 0 || req.Workload.WarmupFraction != 0 {
+		writeError(w, http.StatusBadRequest, "run consistency separately from traffic")
+		return
+	}
+	result, err := sim.CheckConsistency(*req.Consistency)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }
