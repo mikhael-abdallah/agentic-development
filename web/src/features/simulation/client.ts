@@ -54,24 +54,73 @@ interface SimulationBody {
   bottleneck?: string;
 }
 
-/**
- * Asks the engine, and turns a refusal into something worth reading.
- *
- * The engine answers every failure with `{"error": "..."}` and a status, and
- * the prose in it is the useful part: "component cannot be reached from the
- * client" is a sentence someone can act on, where "400" is not. Losing it and
- * showing the status instead is how a well-designed API becomes a blank stare.
- */
-export async function ask(path: string, init: RequestInit): Promise<unknown> {
-  let response: Response;
+// A failed pair has no usable result. Cancel its other request and any
+// scheduled retry without cancelling the caller's entire experiment.
+export async function together<T>(start: (signal: AbortSignal) => Promise<T>, parent?: AbortSignal) {
+  const group = new AbortController();
+  const signal = parent ? AbortSignal.any([parent, group.signal]) : group.signal;
   try {
-    response = await fetch(`${ENGINE}${path}`, init);
+    return await start(signal);
+  } catch (error) {
+    group.abort();
+    throw error;
+  }
+}
+
+function retryDelay(value: string | null, attempt: number) {
+  const fallback = 500 * 2 ** attempt;
+  if (!value) return fallback;
+  const delay = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  return Number.isNaN(delay) ? fallback : Math.max(fallback, delay);
+}
+
+function pause(ms: number, signal?: AbortSignal | null) {
+  return new Promise<void>((resolve, reject) => {
+    signal?.throwIfAborted();
+    function cancel() {
+      clearTimeout(timer);
+      reject(new DOMException("Simulation cancelled", "AbortError"));
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", cancel);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", cancel, { once: true });
+  });
+}
+
+async function request(path: string, init: RequestInit) {
+  try {
+    return await fetch(`${ENGINE}${path}`, init);
   } catch {
-    // A network error, a refused connection, or the engine not running at all.
-    // The browser deliberately says no more than that.
+    init.signal?.throwIfAborted();
     throw new Error("the engine could not be reached");
   }
+}
+
+// Rate limits can come from the proxy as HTML. Only replay a refused,
+// side-effect-free simulation, with the same serialized input and seed.
+async function read(path: string, init: RequestInit, attempt = 0): Promise<{ response: Response; text: string }> {
+  init.signal?.throwIfAborted();
+  const response = await request(path, init);
   const text = await response.text();
+  if (response.status !== 429) return { response, text };
+
+  const delay = retryDelay(response.headers.get("Retry-After"), attempt);
+  if (delay > 3000) {
+    throw new Error(`The simulator is busy (429). Try again in ${String(Math.ceil(delay / 1000))} seconds.`);
+  }
+  if (path !== "/simulate" || attempt >= 2) {
+    throw new Error("The simulator is busy (429). Wait a few seconds and try again.");
+  }
+  // Stagger A and B when both were turned away at the same time.
+  const [jitter = 0] = crypto.getRandomValues(new Uint8Array(1));
+  await pause(delay + jitter, init.signal);
+  return read(path, init, attempt + 1);
+}
+
+export async function ask(path: string, init: RequestInit): Promise<unknown> {
+  const { response, text } = await read(path, init);
   let body: unknown;
   try {
     body = JSON.parse(text);

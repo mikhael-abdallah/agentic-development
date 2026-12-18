@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { simulate } from "@/features/simulation/client";
+import { scenarios, simulate } from "@/features/simulation/client";
 import { emptyDesign } from "@/lib/design";
 import { defaultWorkload } from "@/lib/topology";
 
@@ -38,6 +38,7 @@ function sentBody(): string {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -104,5 +105,65 @@ describe("simulate", () => {
   it("says the engine could not be reached when the request never lands", async () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("connection refused"))));
     await expect(run()).rejects.toThrow("the engine could not be reached");
+  });
+});
+
+function limited(after?: string) {
+  return new Response("<html>Too Many Requests</html>", {
+    status: 429,
+    headers: after ? { "Retry-After": after } : {},
+  });
+}
+
+describe("proxy rate limits", () => {
+  it("retries the same simulation after the requested delay", async () => {
+    vi.useFakeTimers();
+    const send = vi.fn<typeof fetch>().mockResolvedValueOnce(limited("2")).mockResolvedValueOnce(Response.json(BODY));
+    vi.stubGlobal("fetch", send);
+    const result = run();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(send).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(256);
+    expect((await result).completed).toBe(98);
+    expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
+  });
+
+  it("stops after two retries and explains the busy server even for HTML", async () => {
+    vi.useFakeTimers();
+    const send = vi.fn(() => Promise.resolve(limited()));
+    vi.stubGlobal("fetch", send);
+    const refused = run().catch((reason: unknown) => reason);
+    await vi.runAllTimersAsync();
+    expect(await refused).toEqual(new Error("The simulator is busy (429). Wait a few seconds and try again."));
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it("honors a longer HTTP date without holding the run open or retrying early", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+    const send = vi.fn(() => Promise.resolve(limited("Thu, 01 Jan 2026 12:00:30 GMT")));
+    vi.stubGlobal("fetch", send);
+    await expect(run()).rejects.toThrow("Try again in 30 seconds");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels the wait when the replay is superseded", async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const send = vi.fn(() => Promise.resolve(limited("invalid")));
+    vi.stubGlobal("fetch", send);
+    const pending = simulate(emptyDesign().topology, defaultWorkload(), controller.signal);
+    await vi.advanceTimersByTimeAsync(10);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    await vi.runAllTimersAsync();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not replay other endpoints", async () => {
+    const send = vi.fn(() => Promise.resolve(limited()));
+    vi.stubGlobal("fetch", send);
+    await expect(scenarios()).rejects.toThrow("busy (429)");
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
