@@ -31,6 +31,16 @@ function label(f: Frame, metric: Metric) {
   return value === null ? "—" : fmt.format(value);
 }
 
+const signed = new Intl.NumberFormat("en-US", { style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 2 });
+
+function Delta({ a, b }: Readonly<{ a: number | null; b: number | null }>) {
+  const title = "Change from A to B";
+  if (a === null || b === null) return <span title="No completed requests on at least one side">—</span>;
+  if (a === 0 && b !== 0) return <span title="Percentage unavailable because A is zero">From zero</span>;
+  const ratio = a === 0 ? 0 : (b - a) / a;
+  return <span className="rp-delta" title={title}>{signed.format(ratio)}</span>;
+}
+
 function trace(report: Report, metric: Metric, peak: number) {
   let start = true;
   return report.frames.map((frame, index) => {
@@ -71,6 +81,7 @@ function Chart({ a, b, pair, index, select, axis }: Readonly<ChartProps>) {
     <div className="rp-values">
       <span className="rp-a">A <b>{label(current(a), metric)}</b></span>
       <span className="rp-b">B <b>{label(current(b), metric)}</b></span>
+      <Delta a={number(current(a), metric)} b={number(current(b), metric)} />
     </div>
     <div className="rp-plot">
       <span>{short.format(peak)}</span><span>0</span>
@@ -107,14 +118,15 @@ function Counters({ a, b }: Readonly<Pick<Results,"a"|"b">>) {
   const right = new Map(Object.entries(b.calls));
   return <div className="rp-counts">
     <table>
-      <thead><tr><th>Request outcomes</th><th className="rp-a">A</th><th className="rp-b">B</th></tr></thead>
-      <tbody>{rows.map(([name,x,y]) => <tr key={name}><td>{name}</td><td>{fmt.format(x)}</td><td>{fmt.format(y)}</td></tr>)}</tbody>
+      <thead><tr><th>Request outcomes</th><th className="rp-a">A</th><th className="rp-b">B</th><th>B vs A</th></tr></thead>
+      <tbody>{rows.map(([name,x,y]) => <tr key={name}><td>{name}</td><td>{fmt.format(x)}</td><td>{fmt.format(y)}</td><td><Delta a={x} b={y} /></td></tr>)}</tbody>
     </table>
     <div>
       <table>
-        <thead><tr><th>Component calls</th><th className="rp-a">A</th><th className="rp-b">B</th></tr></thead>
+        <thead><tr><th>Component calls</th><th className="rp-a">A</th><th className="rp-b">B</th><th>B vs A</th></tr></thead>
         <tbody>{Array.from(new Set([...left.keys(), ...right.keys()]), id =>
-          <tr key={id}><td>{id}</td><td>{fmt.format(left.get(id) ?? 0)}</td><td>{fmt.format(right.get(id) ?? 0)}</td></tr>)}</tbody>
+          <tr key={id}><td>{id}</td><td>{fmt.format(left.get(id) ?? 0)}</td><td>{fmt.format(right.get(id) ?? 0)}</td>
+            <td><Delta a={left.get(id) ?? 0} b={right.get(id) ?? 0} /></td></tr>)}</tbody>
       </table>
       <p>Latency covers successful requests. A gap means none finished in that interval. Queue depth averages all waiting requests. Utilization is the highest average occupancy of any pool over the selected interval or the full run.</p>
       <p>Outcomes count when they finish. They can include warmup traffic and exclude requests still pending at the end.</p>
@@ -145,6 +157,7 @@ export function ReplayCharts(results: Readonly<Results>) {
       <span className="rp-a">A · {description(pair.a)}</span>
       <span className="rp-b">B · {description(pair.b)}</span>
       {pair.incident.id !== "none" && <span className="rp-event">{pair.incident.title}</span>}
+      <small>Percent change from A to B</small>
       <strong>{time === undefined ? "Full run" : seconds.format(time) + " s"}</strong>
     </div>
     <div className="rp-plots">

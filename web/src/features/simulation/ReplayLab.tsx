@@ -1,13 +1,31 @@
 "use client";
 
-import { Activity, type PropsWithChildren, useEffect, useRef, useState } from "react";
-import { whyNotRun } from "@/lib/design";
+import { Activity, type ComponentType, type PropsWithChildren, useEffect, useRef, useState } from "react";
+import { layoutOf, type Design, whyNotOffer, whyNotRun } from "@/lib/design";
 import type { Topology, Workload } from "@/lib/topology";
-import { capture, choose, compare, demo, incidents, targets, type Arm, type Pair, type Policy } from "./replay";
+import { capture, choose, compare, demo, fromCanvas, incidents, targets, type Arm, type Pair, type Policy } from "./replay";
 import { ReplayCharts } from "./ReplayCharts";
+import { Differences } from "./Differences";
 import "./replay.css";
 
-interface Props { topology: Topology; workload: Workload }
+export interface VariantProps {
+  initial: Design;
+  workload: Workload;
+  side: string;
+  apply: (design: Design) => void;
+  cancel: () => void;
+}
+
+interface Props {
+  topology: Topology;
+  positions?: Design["positions"];
+  workload: Workload;
+  editor?: ComponentType<VariantProps>;
+}
+
+function snapshot({ topology, positions }: Pick<Props, "topology" | "positions">): Design {
+  return { topology, positions: positions ?? layoutOf(topology), selected: null };
+}
 
 function Numeric({ name, value, change, min = 0, max, step = 1 }: Readonly<{
   name: string; value: number; change: (n: number) => void; min?: number; max: number; step?: number | "any";
@@ -44,21 +62,26 @@ function Strategies({ policy, edit }: Readonly<{ policy: Policy; edit: (p: Parti
 }
 
 type Side = "a" | "b";
-interface FormProps extends Props { pair: Pair; set: (p: Pair) => void }
+interface FormProps extends Props {
+  pair: Pair;
+  set: (p: Pair) => void;
+  examples: boolean;
+  side: Side;
+  pick: (side: Side) => void;
+}
 
 function componentName(node: Topology["nodes"][number]) {
   return node.label && node.label !== node.id ? node.label + " (" + node.id + ")" : node.id;
 }
 
-function Architecture({ pair, set, topology, workload }: Readonly<FormProps>) {
-  const [side, pick] = useState<Side>("a");
+function Architecture({ pair, set, topology, positions, workload, examples, side, pick }: Readonly<FormProps>) {
   const arm = side === "a" ? pair.a : pair.b;
   const refusal = whyNotRun(topology);
   const change = (patch: Partial<Arm>) => { set({ ...pair, [side]: { ...arm, ...patch } }); };
   const options = targets(arm.topology, pair.incident);
   const useCanvas = () => {
     const label = "Canvas · " + String(topology.nodes.length) + " nodes";
-    set({ ...pair, workload, customTopology: true, [side]: capture(arm, topology, pair.incident, label) });
+    set({ ...pair, workload, customTopology: true, [side]: capture(arm, snapshot({ topology, positions }), pair.incident, label) });
   };
   return <div className="rp-section">
     <div className="rp-switch">
@@ -66,17 +89,17 @@ function Architecture({ pair, set, topology, workload }: Readonly<FormProps>) {
       <button type="button" aria-pressed={side === "b"} onClick={() => { pick("b"); }}>Architecture B</button>
     </div>
     <div className="rp-row"><strong>{arm.label}</strong>
-      <button type="button" className="rp-link" onClick={useCanvas} disabled={!!refusal}
-        title={refusal ?? "Capture the current topology and share its workload across both runs"}>Use canvas</button>
+      {!examples && <button type="button" className="rp-link" onClick={useCanvas} disabled={!!refusal}
+        title={refusal ?? "Capture the current topology and share its workload across both runs"}>Use canvas</button>}
     </div>
-    {refusal && <p>Connect a design in the Design tab to use it here.</p>}
+
     <details>
       <summary>View design · {arm.topology.nodes.length} nodes</summary>
       {arm.topology.nodes.map(n => <p key={n.id}>{componentName(n)} · {n.kind}
         {n.database && " · " + String(n.database.replicas) + " read replicas"}
         {n.service && " · " + String(n.service.instances) + " workers"}
         {n.cache && " · " + String(n.cache.hitRatio * 100) + "% hits"}</p>)}
-      <p>Capture A, return to the canvas and edit the design, then capture B. Each capture replaces the shared workload.</p>
+      {!examples && <p>Use canvas replaces this version and updates the shared traffic for both sides.</p>}
     </details>
     {"kind" in pair.incident && <label>Incident target
       <select required value={arm.target} onChange={e => { change({ target: e.target.value }); }}>
@@ -90,12 +113,12 @@ function Architecture({ pair, set, topology, workload }: Readonly<FormProps>) {
   </div>;
 }
 
-function LoadControls({ pair, set }: Readonly<Pick<FormProps, "pair" | "set">>) {
+function LoadControls({ pair, set, examples }: Readonly<Pick<FormProps, "pair" | "set" | "examples">>) {
   const w = pair.workload;
   const patch = (changes: Partial<Workload>) => { set({ ...pair, workload: { ...w, ...changes } }); };
   return <div className="rp-section">
     <div className="rp-row"><h2>Experiment</h2>
-      <button type="button" className="rp-link" onClick={() => { set(demo(pair.incident)); }}>Reset example</button>
+      {examples && <button type="button" className="rp-link" onClick={() => { set(demo(pair.incident)); }}>Reset example</button>}
     </div>
     <label>Scenario
       <select value={pair.incident.id} onChange={e => {
@@ -106,7 +129,7 @@ function LoadControls({ pair, set }: Readonly<Pick<FormProps, "pair" | "set">>) 
         {incidents.map(i => <option key={i.id} value={i.id}>{i.title}</option>)}
       </select>
     </label>
-    <p>{pair.incident.hint} Switching scenarios resets both policies.</p>
+    <p>{pair.incident.hint}{!pair.customTopology && " Switching examples resets both policies."}</p>
     <div className="rp-group">
       <Numeric name="Base req/s" value={w.rateRps} min={0.001} step="any" max={1_000_000_000} change={rateRps => { patch({ rateRps }); }} />
       <Numeric name="Time (ms)" value={w.durationMs} min={100} max={120000} change={durationMs => { patch({ durationMs }); }} />
@@ -167,7 +190,8 @@ function invalid(pair: Pair) {
   if (!Number.isFinite(w.rateRps) || w.rateRps < 0.001 || w.rateRps > 1e9) return "Enter a valid arrival rate.";
   if (!integerIn(w.durationMs, 100, 120000)) return "Enter a duration from 100 to 120000 ms.";
   if (!integerIn(w.seed, 0, Number.MAX_SAFE_INTEGER)) return "Enter a nonnegative integer seed.";
-  return incidentIssue(pair);
+  if (w.warmupFraction > 0.95) return "Reduce warmup to at most 95% in Design.";
+  return whyNotOffer(w) ?? incidentIssue(pair);
 }
 
 function incidentIssue(pair: Pair) {
@@ -189,43 +213,107 @@ function Mark() {
   </svg>;
 }
 
+function useWorkspace(props: Props) {
+  const [examples, select] = useState(false);
+  const [source, track] = useState<{ original: Pair; positions: Props["positions"] }>();
+  const mine = useComparison();
+  const samples = useComparison();
+  const available = !whyNotRun(props.topology);
+  const changed = source && (source.original.a.topology !== props.topology
+    || source.original.workload !== props.workload || source.positions !== props.positions);
+  function refresh() {
+    const original = fromCanvas(snapshot(props), props.workload);
+    track({ original, positions: props.positions });
+    mine.set(original);
+    void mine.run(original);
+  }
+  function switchTo(example: boolean) {
+    select(example);
+    if (!example && available && (!source || (changed && mine.pair === source.original))) {
+      refresh();
+      return;
+    }
+    const next = example ? samples : mine;
+    if (!next.result && !next.busy) void next.run(next.pair);
+  }
+  return {
+    current: examples ? samples : mine, examples, switchTo, refresh, changed, available,
+    canCompare: available || !!source,
+  };
+}
+
+function Sources({ space }: Readonly<{ space: ReturnType<typeof useWorkspace> }>) {
+  const { examples, canCompare, available, changed, switchTo, refresh } = space;
+  return <div className="rp-section rp-source">
+    <div className="rp-switch">
+      <button type="button" aria-pressed={!examples} disabled={!canCompare}
+        onClick={() => { switchTo(false); }}>My design</button>
+      <button type="button" aria-pressed={examples} onClick={() => { switchTo(true); }}>Examples</button>
+    </div>
+    {!canCompare && <p>Connect a design on the canvas to compare your own versions.</p>}
+    {!examples && changed && <div className="rp-update">
+      <p>The original design changed. Your comparison is preserved.</p>
+      {available && <button className="rp-link" type="button" onClick={refresh}>Replace both from canvas</button>}
+    </div>}
+  </div>;
+}
+
 export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
   const [open, show] = useState(false);
-  const { pair, set, run, result, busy, error } = useComparison();
+  const [editing, edit] = useState<Side>();
+  const [side, pick] = useState<Side>("a");
+  const space = useWorkspace(props);
+  const { examples, current } = space;
+  const { pair, set, run, result, busy, error } = current;
   const issue = invalid(pair);
   const start = () => {
+    if (!open) space.switchTo(!space.canCompare);
     show(true);
-    if (!result && !busy && !issue) void run(pair);
+  };
+  const Editor = props.editor;
+  const arm = editing === "a" ? pair.a : pair.b;
+  const finish = () => { edit(undefined); };
+  const apply = (design: Design) => {
+    if (!editing) return;
+    const updated = capture(arm, design, pair.incident, "Edited · " + String(design.topology.nodes.length) + " nodes");
+    pick(editing);
+    set({ ...pair, customTopology: true, [editing]: updated });
+    finish();
   };
   return <>
     <header className="rp-top">
       <h1><Mark />System Design Simulator</h1>
-      <div className="rp-switch">
+      {!editing && <div className="rp-switch">
         <button type="button" aria-pressed={!open} onClick={() => { show(false); }}>Design</button>
         <button type="button" aria-pressed={open} onClick={start}>Compare A/B</button>
-      </div>
+      </div>}
     </header>
     <Activity mode={open ? "hidden" : "visible"}>{props.children}</Activity>
-    {open && <div className="rp-lab">
+    {editing && Editor && <Editor initial={snapshot(arm)} workload={pair.workload}
+      side={editing.toUpperCase()} cancel={finish} apply={apply} />}
+    {open && !editing && <div className="rp-lab">
       <form onSubmit={e => { e.preventDefault(); void run(pair); }}>
-        <LoadControls pair={pair} set={set} />
-        <Architecture {...props} pair={pair} set={set} />
+        <Sources space={space} />
+        <LoadControls pair={pair} set={set} examples={examples} />
+        <Architecture {...props} side={side} pick={pick} pair={pair} set={set} examples={examples} />
         <div className="rp-submit">
           {issue && <p role="alert">{issue}</p>}
           <button type="submit" disabled={busy || !!issue}>{busy ? "Simulating…" : "Run comparison"}</button>
         </div>
       </form>
-      <Output result={result} error={error} busy={busy} pair={pair} />
+      <section className="rp-output" aria-label="Replay results" aria-busy={busy}>
+        <Differences pair={pair} edit={Editor ? edit : undefined} examples={examples} />
+        <Output result={result} error={error} busy={busy} pair={pair} />
+      </section>
     </div>}
   </>;
 }
 
-
 function Output({ result, error, busy, pair }: Readonly<Pick<ReturnType<typeof useComparison>, "result"|"error"|"busy"|"pair">>) {
   return (
-      <section className="rp-output" aria-label="Replay results" aria-busy={busy}>
+      <>
         <div className="rp-heading">
-          <div><div className="rp-kicker">DISTRIBUTED SYSTEMS PLAYGROUND</div>
+          <div><div className="rp-kicker">SIMULATION RESULTS</div>
             <h2>{result?.pair.incident.title ?? pair.incident.title}</h2>
           </div>
           {result && <p>{result.a.total.arrivals.toLocaleString("en-US")} arrivals per design · Seed {result.pair.workload.seed}</p>}
@@ -234,6 +322,6 @@ function Output({ result, error, busy, pair }: Readonly<Pick<ReturnType<typeof u
         {busy && <p role="status">Replaying the shared workload…</p>}
         {result && result.pair !== pair && !busy && <p className="rp-changed" role="status">Showing the previous run. Run the comparison to apply changes.</p>}
         {result && <ReplayCharts {...result} />}
-      </section>
+      </>
   );
 }

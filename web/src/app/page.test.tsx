@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { encodeNode } from "@/lib/clipboard";
-import { newNode } from "@/lib/topology";
+import { demo } from "@/features/simulation/replay";
+import { newNode, type Topology } from "@/lib/topology";
 
 import Home from "./page";
 
@@ -174,4 +175,70 @@ describe("Home", () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+function click(name: string | RegExp) {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+
+async function edit(side: string) {
+  click("Edit " + side);
+  const editor = screen.getByRole("region", { name: "Edit architecture " + side });
+  await waitFor(() => { expect(editor.querySelectorAll(".react-flow__node")).toHaveLength(6); }, { timeout: 15_000 });
+  return editor;
+}
+
+async function openComparison() {
+  const { a, workload } = demo();
+  const runs: Topology[] = [];
+  const total = { completed: 1, arrivals: 1, time: 1, rate: 1, p50: 2, p95: 2, p99: 2, queue: 0, util: 1 };
+  vi.stubGlobal("fetch", vi.fn((url: string, options: RequestInit) => {
+    if (url === "/scenarios") {
+      return Promise.resolve(Response.json([{ id: "custom", title: "A saved system", description: "", goal: "", topology: a.topology, workload }]));
+    }
+    const body = JSON.parse(typeof options.body === "string" ? options.body : "") as { topology: Topology };
+    runs.push(body.topology);
+    return Promise.resolve(Response.json({ total, frames: [total], calls: {} }));
+  }));
+  render(<Home />);
+  fireEvent.click(await screen.findByText("A saved system"));
+  await screen.findByText("API East", {}, { timeout: 15_000 });
+  click("Compare A/B");
+  await screen.findByText("Full run");
+  return { original: a.topology, runs };
+}
+
+// These flows load the lazy canvas several times. Allow the individual
+// 15-second canvas waits to report which surface failed to appear on CI.
+it("rejects incomplete wiring in A and discards the draft on cancel", { timeout: 20_000 }, async () => {
+  await openComparison();
+  const aEditor = await edit("A");
+  fireEvent.click(within(aEditor).getByRole("button", { name: /^Cache/ }));
+  click("Done");
+  expect(screen.getByRole("button", { name: "Apply to A" })).toHaveProperty("disabled", true);
+  click("Cancel");
+  const next = await edit("A");
+  fireEvent.click(within(next).getByText("API West"));
+  fireEvent.change(within(next).getByLabelText("Instances"), { target: { value: "7" } });
+  click("Done");
+  click("Apply to A");
+  expect(screen.getByText(/worker · Service · Instances/)).toBeDefined();
+});
+
+it("runs an edited B independently of A and the source canvas", { timeout: 20_000 }, async () => {
+  const { original, runs } = await openComparison();
+  const bEditor = await edit("B");
+  fireEvent.click(within(bEditor).getByText("API East"));
+  fireEvent.change(within(bEditor).getByLabelText("Instances"), { target: { value: "9" } });
+  click("Done");
+  click("Apply to B");
+  expect(screen.getByText(/api · Service · Instances/)).toBeDefined();
+  expect(screen.getByText(/previous run/)).toBeDefined();
+  click("Run comparison");
+  await waitFor(() => { expect(screen.queryByText(/previous run/)).toBeNull(); });
+  expect(runs.at(-2)).toEqual(original);
+  expect(runs.at(-1)?.nodes.find(n => n.id === "api")?.service?.instances).toBe(9);
+  click("Design");
+  fireEvent.click(await screen.findByText("API East", {}, { timeout: 15_000 }));
+  expect(screen.getByLabelText("Instances")).toHaveProperty("value", "3");
 });

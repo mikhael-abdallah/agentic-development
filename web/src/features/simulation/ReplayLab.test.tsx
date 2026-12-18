@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ReplayLab } from "./ReplayLab";
+import { Differences } from "./Differences";
+import { ReplayLab, type VariantProps } from "./ReplayLab";
 import { ReplayCharts } from "./ReplayCharts";
 import { compare, demo, incidents, type Report } from "./replay";
 
@@ -59,7 +60,7 @@ describe("paired replay", () => {
     fireEvent.change(cursor, { target: { value: "1" } });
     expect(screen.getByText("20 s")).toBeDefined();
     fireEvent.change(cursor, { target: { value: "0" } });
-    expect(screen.getAllByText("—")).toHaveLength(6);
+    expect(screen.getAllByText("—")).toHaveLength(9);
     fireEvent.pointerLeave(cursor);
     click("Use canvas");
     click("Copy A to B");
@@ -88,6 +89,7 @@ describe("paired replay", () => {
 
   it("validates fault timing and changes targets in both snapshots", async () => {
     await open();
+    change("Scenario", "surge");
     change("Start (%)", "70");
     expect(screen.getByRole("alert").textContent).toMatch(/after/);
     change("End (%)", "85");
@@ -104,6 +106,9 @@ describe("paired replay", () => {
     expect(screen.queryByLabelText("End (%)")).toBeNull();
     change("Scenario", "none");
     expect(screen.queryByLabelText("Start (%)")).toBeNull();
+    click("Examples");
+    await screen.findByRole("button", { name: "Run comparison" });
+    change("Scenario", "none");
     click("Reset example");
     click("Run comparison");
     await waitFor(() => { expect(screen.queryByText(/previous run/)).toBeNull(); });
@@ -134,6 +139,8 @@ describe("paired replay", () => {
 describe("comparison form integrity", () => {
   it("keeps copied topologies until an explicit reset", async () => {
     await open();
+    click("Examples");
+    await screen.findByRole("button", { name: "Run comparison" });
     change("Scenario", "outage");
     click("Copy A to B");
     click("Architecture B");
@@ -161,6 +168,7 @@ describe("comparison form integrity", () => {
   it("validates A even when B is shown", async () => {
     await open();
     change("DB shards", "");
+    expect(screen.getByText("Invalid value")).toBeDefined();
     click("Architecture B");
     expect(screen.getByRole("alert").textContent).toMatch(/Architecture A/);
     expect(screen.getByRole("button", { name: "Run comparison" }).hasAttribute("disabled")).toBe(true);
@@ -180,5 +188,119 @@ describe("comparison form integrity", () => {
     change("Base req/s", "0.0001");
     expect(screen.getByRole("alert").textContent).toMatch(/arrival rate/);
     expect(posts).toHaveBeenCalledTimes(8);
+  });
+});
+
+describe("canvas comparison", () => {
+  it("keeps a shortcut visible beside a new two-hop path to the same service", () => {
+    const pair = demo();
+    const { topology } = pair.a;
+    const edges = [...topology.edges, { from: "api", to: "worker" }];
+    const b = { ...pair.a, topology: { ...topology, edges } };
+    const { container } = render(<Differences pair={{ ...pair, b }} examples={false} edit={undefined} />);
+    expect(screen.getByText("api → worker")).toBeDefined();
+    expect(screen.getByText("Absent")).toBeDefined();
+    expect(screen.getByText("Present")).toBeDefined();
+    expect(container.querySelector('.rp-arm.rp-b path[d*=" V "]')).not.toBeNull();
+  });
+
+  it("flags a change in routing order even when the same destinations remain connected", () => {
+    const pair = demo();
+    const { topology } = pair.a;
+    const edges = [...topology.edges].reverse();
+    const b = { ...pair.a, topology: { ...topology, edges } };
+    render(<Differences pair={{ ...pair, b }} examples={false} edit={undefined} />);
+    expect(screen.getByText("1 difference between A and B")).toBeDefined();
+    expect(screen.getByText("lb · Routing order")).toBeDefined();
+    expect(screen.getByText("api, worker")).toBeDefined();
+    expect(screen.getByText("worker, api")).toBeDefined();
+  });
+
+  it("refreshes an untouched variant when only the canvas layout changed", async () => {
+    const { a, workload } = demo();
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json(report))));
+    function Editor({ initial }: Readonly<VariantProps>) {
+      return <span>API position {initial.positions.get("api")?.x}</span>;
+    }
+    const props = { topology: a.topology, workload, editor: Editor };
+    const { rerender } = render(<ReplayLab {...props} />);
+    click("Compare A/B");
+    await screen.findByText("Full run");
+    click("Design");
+    rerender(<ReplayLab {...props} positions={new Map([["api", { x: 815, y: 235 }]])} />);
+    click("Compare A/B");
+    await waitFor(() => { expect(screen.queryByText(/Replaying/)).toBeNull(); });
+    click("Edit B");
+    expect(screen.getByText("API position 815")).toBeDefined();
+  });
+
+  it("starts both versions with the canvas topology, traffic and routing", async () => {
+    const input = demo();
+    const requests = vi.fn(() => Promise.resolve(Response.json(report)));
+    vi.stubGlobal("fetch", requests);
+    render(<ReplayLab topology={input.a.topology} workload={input.workload} />);
+    click("Compare A/B");
+    await screen.findByText("Full run");
+    const both = vi.mocked(fetch).mock.calls.map(([,init]) =>
+      JSON.parse(typeof init?.body === "string" ? init.body : "") as { topology: unknown; workload: unknown; experiment: { policy: { balance: string } } });
+    expect(both).toHaveLength(2);
+    expect(both[0]).toEqual(both[1]);
+    expect(both[0]?.topology).toEqual(input.a.topology);
+    expect(both[0]?.workload).toEqual(input.workload);
+    expect(both[0]?.experiment.policy.balance).toBe("");
+    expect(screen.getByText(/A and B match/)).toBeDefined();
+  });
+
+  it("keeps edited policies when switching to examples and back", { timeout: 20_000 }, async () => {
+    await open();
+    click("Architecture B");
+    change("DB shards", "6");
+    change("Scenario", "slow");
+    expect(screen.getByText("1 difference between A and B")).toBeDefined();
+    click("Examples");
+    await screen.findByText("Full run");
+    expect(screen.getByLabelText("DB shards")).toHaveProperty("value", "3");
+    click("My design");
+    expect(screen.getByLabelText("DB shards")).toHaveProperty("value", "6");
+  });
+
+  it("preserves edits until both variants are explicitly replaced", { timeout: 20_000 }, async () => {
+    const input = demo();
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json(report))));
+    const { rerender } = render(<ReplayLab topology={input.a.topology} workload={input.workload} />);
+    click("Compare A/B");
+    await screen.findByText("Full run");
+    click("Architecture B");
+    change("DB shards", "6");
+    click("Design");
+    rerender(<ReplayLab topology={input.a.topology} workload={{ ...input.workload, seed: 823 }} />);
+    click("Compare A/B");
+    expect(screen.getByLabelText("Seed")).toHaveProperty("value", "42");
+    expect(screen.getByLabelText("DB shards")).toHaveProperty("value", "6");
+    click("Replace both from canvas");
+    await waitFor(() => { expect(screen.queryByText(/previous run/)).toBeNull(); });
+    expect(screen.getByLabelText("Seed")).toHaveProperty("value", "823");
+    expect(screen.getByText(/A and B match/)).toBeDefined();
+  });
+
+  it("shows examples for an incomplete drawing and starts fresh when it becomes runnable", async () => {
+    const input = demo();
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json(report))));
+    const { rerender } = render(<ReplayLab topology={{ nodes: [], edges: [] }} workload={input.workload} />);
+    click("Compare A/B");
+    await screen.findByText("Full run");
+    expect(screen.getByRole("button", { name: "My design" })).toHaveProperty("disabled", true);
+    click("Design");
+    rerender(<ReplayLab topology={input.a.topology} workload={input.workload} />);
+    click("Compare A/B");
+    await screen.findByText("Full run");
+    expect(screen.getByText(/A and B match/)).toBeDefined();
+  });
+
+  it("reports changes relative to A and keeps an undefined percentage distinct from zero", () => {
+    const b = { ...report, total: { ...total, p99: 11, rate: 1.2, completed: 30 }, shed: 1 };
+    render(<ReplayCharts pair={demo()} a={report} b={b} />);
+    for (const value of ["-50%", "+20%", "+50%", "From zero"]) expect(screen.getByText(value)).toBeDefined();
+    expect(screen.getAllByText("0%").length).toBeGreaterThan(0);
   });
 });
