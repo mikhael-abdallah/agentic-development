@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { PriceContext, remember, usePrices, validRates } from "./prices";
 import { estimate, exampleRates, units, type Rates } from "./cost";
 import type { Pair, Report } from "./replay";
 import "./cost.css";
@@ -38,14 +39,11 @@ function Breakdown({ inputs, rates }: Readonly<{ inputs: Comparison; rates: Rate
 }
 
 const labels = new Map(Object.entries(units));
-function acceptable(rates: Rates) {
-  return rates.hours >= 1 && rates.hours <= 744
-    && Object.values(rates).every(v => Number.isFinite(v) && v >= 0 && v <= 1e12);
-}
-
 export function CostComparison(inputs: Readonly<Comparison>) {
-  const [rates, change] = useState(exampleRates);
-  const valid = acceptable(rates);
+  const local = usePrices();
+  const { rates, change } = useContext(PriceContext) ?? local;
+  const [note, message] = useState<{ text: string; saved: Rates }>();
+  const valid = validRates(rates);
   return <details className="cost">
     <summary>Compare monthly costs</summary>
     <p>Illustrative prices in USD. Change the shared assumptions for the displayed run.
@@ -53,15 +51,17 @@ export function CostComparison(inputs: Readonly<Comparison>) {
     <div className="cost-fields">
       {Object.entries(rates).map(([key, value]) => <label key={key}>{labels.get(key)}
         <input type="number" min="0" step="any" value={Number.isFinite(value) ? value : ""}
-          onChange={e => { change({ ...rates, [key]: e.target.valueAsNumber }); }} />
+          onChange={e => { message(undefined); change({ ...rates, [key]: e.target.valueAsNumber }); }} />
       </label>)}
     </div>
-    <button type="button" onClick={() => { change(exampleRates); }}>Reset example rates</button>
+    <button type="button" onClick={() => { message(undefined); change(exampleRates); }}>Reset example rates</button>
+    <button type="button" disabled={!valid} onClick={() => { message({ saved: rates, text: remember(rates) }); }}>Use as browser default</button>
+    {note?.saved === rates && <p role="status">{note.text}</p>}
     {valid ? <Breakdown inputs={inputs} rates={rates} /> :
       <p role="alert">Enter 1–744 hours and nonnegative amounts up to one trillion.</p>}
     <p>Counts one primary plus read replicas per shard. Storage is per physical database instance.
       Success uses completed and failed outcomes, excluding unfinished work. Cost per million successes
       assumes this fraction persists across the entered demand. Zero volume or no successes gives no estimate.</p>
-    <p>Excludes tax, discounts and unmodeled services. Rates last while results stay open and are separate from shared designs.</p>
+    <p>Excludes tax, discounts and unmodeled services. Sharing the comparison includes these assumptions. Only saving a browser default changes future visits.</p>
   </details>;
 }

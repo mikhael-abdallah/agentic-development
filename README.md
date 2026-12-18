@@ -45,6 +45,18 @@ independent, editable comparison. It leaves your original canvas and **My
 design** intact. Choose **Run comparison** to compute fresh results. Check
 the revision warning before comparing measurements across deployments.
 
+Links and JSON include the active [price assumptions](docs/price-sharing.md).
+Use **Use as browser default** to keep your own rates for future sessions.
+
+## Test a hypothesis
+
+- [Architecture review](docs/reviewer.md) checks up to five changes to A,
+  then validates the leading edit on two more seeds. Inspect the rejected
+  alternatives and monthly estimates before choosing whether to replace B.
+- [Replication and consistency](docs/consistency.md) follows one write
+  through a partition. Compare W = 1 and W = 2 and watch which version
+  survives an election.
+
 ## What to explore
 
 - Connect clients, load balancers, services, caches and databases. Model

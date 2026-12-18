@@ -38,6 +38,7 @@ function Snapshot({ preview, revision, accept }: Readonly<{
     <p>A · {a.label} ({a.topology.nodes.length} nodes)<br/>B · {b.label} ({b.topology.nodes.length} nodes)</p>
     {(!revision || revision !== preview.revision) &&
       <p>Engine revision differs or is unknown. Recomputed metrics may change.</p>}
+    {preview.pair.prices && <p>Includes a USD price list for this fork. Saved defaults stay unchanged.</p>}
     <p>This replaces the Fork tab only. Save its edits first. No simulations will run until you choose Run comparison.</p>
     <button type="button" className="transfer-primary" onClick={accept}>Open as fork</button>
   </div>;
@@ -160,7 +161,7 @@ export function Transfer({ pair, fork, visible: open, editing = false }: Readonl
         fork(preview.pair);
       }} />}
       {visible && <>
-        <p>Export the current settings for both designs, traffic and incident. Anyone with the link can read these details.</p>
+        <p>Export the current settings for both designs, traffic, incident and rates in USD. Anyone with the link can read these details.</p>
         <div className="transfer-actions">
           <button type="button" className="transfer-primary" onClick={() => { void send("link"); }}>Copy link</button>
           <button type="button" onClick={() => { void send("json"); }}>Export JSON</button>

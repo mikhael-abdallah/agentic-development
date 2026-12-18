@@ -1,3 +1,4 @@
+import { validRates } from "./prices";
 import { type Design, layoutOf, whyNotConnect, whyNotOffer, whyNotRun } from "@/lib/design";
 import { type DatabaseParams, type DesignNode, ALGORITHMS, OPERATION_KINDS, WRITE_POLICIES } from "@/lib/topology";
 import { incidents, targets, type Arm, type Pair } from "./replay";
@@ -67,7 +68,9 @@ const armShape = shape({
   positions: list(shape({ id, x: coordinate, y: coordinate }), 64),
   topology: shape({ nodes: list(value => nodes.some(test => test(value)), 64), edges: list(edge, 4096) }),
 });
+const priceCard = shape({ version: value => value === 1, currency: choice("USD"), rates: validRates });
 const pairShape = shape({
+  pricing: optional(priceCard),
   format: value => value === 1, revision: string, incident: string, a: armShape, b: armShape,
   start: natural, end: natural,
   workload: shape({ rateRps: positive, durationMs: count, warmupFraction: ratio, seed: natural,
@@ -149,7 +152,8 @@ function documentOf(pair: Pair, revision: string) {
   const start = incident.id === "none" && !integerIn(pair.start, 0, 99) ? 0 : pair.start;
   const unused = incident.id === "none" || incident.id === "expiry";
   const end = unused && !integerIn(pair.end, 1, 100) ? 100 : pair.end;
-  return { format: 1, revision, incident: incident.id, start, end, workload, a: packed(a), b: packed(b) };
+  const pricing = pair.prices && { version: 1, currency: "USD", rates: pair.prices };
+  return { format: 1, revision, pricing, incident: incident.id, start, end, workload, a: packed(a), b: packed(b) };
 }
 
 export function readExperiment(raw: string) {
@@ -161,7 +165,7 @@ export function readExperiment(raw: string) {
   if (!incident) throw new Error("Unknown scenario.");
   const { workload, start, end, revision } = doc;
   const pair = { a: unpack(doc.a, incident), b: unpack(doc.b, incident), customTopology: true,
-    workload, start, end, incident };
+    workload, start, end, incident, ...(doc.pricing && { prices: doc.pricing.rates }) };
   const issue = invalid(pair);
   if (issue) throw new Error(issue);
   const surge = incident.id === "surge" || incident.id === "storm";
@@ -173,6 +177,7 @@ export function readExperiment(raw: string) {
 }
 
 export function writeExperiment(pair: Pair, revision: string) {
+  if (pair.prices && !validRates(pair.prices)) throw new Error("Fix the monthly cost inputs before sharing.");
   const raw = JSON.stringify(documentOf(pair, revision));
   readExperiment(raw);
   return raw;
