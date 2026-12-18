@@ -18,6 +18,8 @@ type waiter struct {
 }
 
 type pool struct {
+	waiting          float64
+	rejected         int
 	last             time.Duration
 	busy             [intervals]float64
 	active, capacity int
@@ -119,7 +121,7 @@ func (r *replay) selectPool(st *station, a attempt) *pool {
 
 func (r *replay) enter(id string, a attempt, done func(bool)) {
 	st := r.stations[id]
-	if r.clock >= r.measureFrom {
+	if r.measuring() {
 		r.result.Calls[id]++
 	}
 	if st.pool == 0 {
@@ -136,6 +138,9 @@ func (r *replay) enter(id string, a attempt, done func(bool)) {
 	case s.active < s.capacity:
 		r.serve(st, s, a, done)
 	case st.capacity > 0 && len(p.local)+len(p.reads) >= st.capacity:
+		if r.measuring() {
+			p.rejected++
+		}
 		done(false)
 	default:
 		r.observe(p, r.clock)
@@ -184,7 +189,7 @@ func (r *replay) cost(st *station, a attempt) time.Duration {
 		ns *= 10
 	}
 	delay := -math.Log(draw(a.id^mix(a.number)^st.replayHash)) * ns
-	return time.Duration(min(float64(r.horizon), delay))
+	return time.Duration(min(float64(r.cutoff()), delay))
 }
 
 func (r *replay) pick(st *station, a attempt) string {
@@ -286,11 +291,11 @@ func (r *replay) refill(key cacheKey, f *fill, done func(bool)) (func(bool), boo
 		f = &fill{}
 		r.cold[key] = f
 	}
-	if r.clock >= r.measureFrom {
+	if r.measuring() {
 		r.result.Misses++
 	}
 	if f.pending > 0 && r.plan.Policy.Coalesce {
-		if r.clock >= r.measureFrom {
+		if r.measuring() {
 			r.result.Joined++
 		}
 		f.waiting = append(f.waiting, done)

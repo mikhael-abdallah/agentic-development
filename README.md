@@ -165,6 +165,28 @@ For example, use `{"incident":"slow","target":"api","start":25,"end":60,"policy"
 - Each of 40 frames counts events by time, including completions of warmup work. Work stops at the horizon. Latency percentiles (ms) cover successful completions only. Rate is completions/s. Queue depth averages all waiting work. Utilization is the highest mean occupancy of any pool over the selected interval or measurement window.
 - Routing cannot change the arrival and operation stream. Keep IDs stable for paired service draws. Replays support up to 64 components, 256 operations and 256-byte IDs and operation names.
 
+### Following arrivals beyond the window
+
+Set `experiment.drainMs` to 1–10,000 to track the requests that arrived
+after warmup and before the horizon. The default of zero keeps the original
+replay contract. The optional drain admits no new requests. It allows work
+in progress to finish up to, but excluding, the cutoff. Event limits still
+apply. The original 40 frames and rate exclude drain completions.
+
+- `cohort.pendingAtHorizon` counts unresolved arrivals when traffic stops.
+- `cohort.completed + cohort.failed + cohort.pending` equals `total.arrivals`
+  after the drain. A retry or hedge is part of the same logical request.
+- `cohort.meanMs` and `cohort.p99Ms` cover successful cohort outcomes only.
+  With zero completions, both fields are zero and latency is unknown.
+- `cohort.pools` gives each component's busiest pool utilization in percent,
+  combined mean queue depth and queue-full rejections during measurement.
+
+[Queue checks](engine/internal/sim/cohort_test.go) exercise both simulation
+paths at 40% and 75% load for one and three servers. Four seeded runs per
+point compare mean response time to Erlang C within 10%. For the replay,
+time-integrated occupancy must also agree with arrival rate times mean
+response time within 2% in these stable, lossless scenarios.
+
 ## Security
 
 Report vulnerabilities privately — see [SECURITY.md](SECURITY.md). The

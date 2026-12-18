@@ -12,6 +12,7 @@ import (
 
 // Plan is opt-in. A normal Run retains its original streams and drain contract.
 type Plan struct {
+	DrainMS  int    `json:"drainMs,omitempty"`
 	Incident string `json:"incident"`
 	Target   string `json:"target"`
 	Start    int    `json:"start"`
@@ -45,6 +46,7 @@ type Frame struct {
 }
 
 type Report struct {
+	Cohort   *Cohort        `json:"cohort,omitempty"`
 	Frames   []Frame        `json:"frames"`
 	Total    Frame          `json:"total"`
 	Attempts int            `json:"attempts"`
@@ -58,6 +60,7 @@ type Report struct {
 }
 
 type replay struct {
+	samples []time.Duration
 	*engine
 	plan                   Plan
 	start, end             time.Duration
@@ -88,6 +91,9 @@ func (p Policy) validate() error {
 }
 
 func (p Plan) validate(t model.Topology, w model.Workload) error {
+	if p.DrainMS < 0 || p.DrainMS > 10000 {
+		return errors.New("use 0–10000 ms for the drain window")
+	}
 	if p.Start < 0 || p.End > 100 || p.Start >= p.End {
 		return errors.New("incident must start before it ends inside the measurement window")
 	}
@@ -163,12 +169,15 @@ func Replay(t model.Topology, w model.Workload, p Plan) (Report, error) {
 		cold: map[cacheKey]*fill{}, rings: map[string][]point{}, outstanding: map[string]int{},
 		result: Report{Frames: make([]Frame, intervals), Calls: map[string]int{}},
 	}
+	if p.DrainMS > 0 {
+		r.result.Cohort = &Cohort{}
+	}
 	r.setup(t)
 	return r.runReplay()
 }
 
 func (r *replay) later(delay time.Duration, fn func()) {
-	if delay < 0 || delay >= r.horizon-r.clock {
+	if delay < 0 || delay >= r.cutoff()-r.clock {
 		return
 	}
 	r.schedule(event{at: r.clock + delay, invoke: fn})
@@ -181,7 +190,7 @@ func (r *replay) runReplay() (Report, error) {
 			return Report{}, errors.New("replay event budget exceeded, reduce the rate or duration")
 		}
 		ev := r.next()
-		if ev.at >= r.horizon {
+		if ev.at >= r.cutoff() {
 			break
 		}
 		r.clock = ev.at
@@ -196,6 +205,7 @@ func (r *replay) runReplay() (Report, error) {
 		r.result.Total.Util = max(r.result.Total.Util, 100*sum/float64(r.horizon-r.measureFrom))
 	}
 	r.aggregate()
+	r.finishCohort()
 	return r.result, nil
 }
 
@@ -243,6 +253,7 @@ func (r *replay) boundary(i int) time.Duration {
 }
 
 func (r *replay) observe(s *pool, until time.Duration) {
+	until = min(until, r.horizon)
 	at := max(s.last, r.measureFrom)
 	s.last = until
 	for at < until {
@@ -252,7 +263,9 @@ func (r *replay) observe(s *pool, until time.Duration) {
 		s.busy[i] += weight * float64(s.active) / float64(s.capacity)
 		f := &r.result.Frames[i]
 		f.Util = max(f.Util, s.busy[i]*100)
-		f.Queue += weight * float64(len(s.local)+len(s.reads))
+		queued := weight * float64(len(s.local)+len(s.reads))
+		s.waiting += queued
+		f.Queue += queued
 		at = end
 	}
 }
