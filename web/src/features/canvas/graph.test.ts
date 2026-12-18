@@ -141,10 +141,12 @@ describe("editsFromEdgeChanges", () => {
   it("handles a component whose id contains the id separator", () => {
     const topology = {
       nodes: [
+        { id: "a", kind: "service" as const },
+        { id: "b->c", kind: "cache" as const },
         { id: "a->b", kind: "service" as const },
         { id: "c", kind: "cache" as const },
       ],
-      edges: [{ from: "a->b", to: "c" }],
+      edges: [{ from: "a", to: "b->c" }, { from: "a->b", to: "c" }],
     };
     expect(editsFromEdgeChanges([{ id: edgeId("a->b", "c"), type: "remove" }], topology)).toEqual([
       { type: "unlink", from: "a->b", to: "c" },

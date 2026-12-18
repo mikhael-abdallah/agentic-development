@@ -33,6 +33,18 @@ At steady load, doubling the pool barely changes p99. During the spike it
 helps considerably, yet both designs still fail thousands of requests.
 The seed fixes one traffic sample. Try another before generalizing.
 
+## Share an experiment
+
+In **Compare A/B**, open **Share / import**. Save a named snapshot in this
+browser, download either diagram as SVG, or send both variants together with
+**Copy link** or **Export JSON**. A link carries the settings in its URL
+fragment. Everyone with the link can read them. Use JSON for large designs.
+
+Opening a link or importing a file shows a preview. **Open as fork** loads an
+independent, editable comparison. It leaves your original canvas and **My
+design** intact. Choose **Run comparison** to compute fresh results. Check
+the revision warning before comparing measurements across deployments.
+
 ## What to explore
 
 - Connect clients, load balancers, services, caches and databases. Model

@@ -34,6 +34,7 @@ export interface Arm {
 }
 
 export interface Pair {
+  forked?: boolean;
   customTopology: boolean;
   a: Arm;
   b: Arm;

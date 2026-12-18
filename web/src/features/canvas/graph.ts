@@ -23,7 +23,7 @@ export type ComponentNode = Node<ComponentData, "component">;
 /** The id an edge carries on the canvas. Edges have no identity in the
  *  contract — their endpoints are their identity — so one is derived. */
 export function edgeId(from: string, to: string): string {
-  return `${from}->${to}`;
+  return String(from.length) + ":" + from + to;
 }
 
 /**
@@ -132,11 +132,8 @@ export function editsFromNodeChanges(changes: NodeChange<ComponentNode>[]): Desi
 /**
  * A removed edge's endpoints, looked up rather than parsed out of its id.
  *
- * The id is `from->to`, and splitting it back apart works right until a
- * component is called something with an arrow in it — at which point the wrong
- * connection is removed, or none is, and the canvas keeps drawing one the
- * design no longer has. Finding it through the same function that built the id
- * cannot come apart that way.
+ * Prefix the source length so imported names can contain any separator.
+ * Matching the derived ID keeps its encoding local to edgeId.
  */
 export function editsFromEdgeChanges(
   changes: EdgeChange<Edge>[],

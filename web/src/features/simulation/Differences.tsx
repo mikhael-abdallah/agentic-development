@@ -144,8 +144,9 @@ interface Props {
 
 export function Differences({ pair, examples, edit }: Readonly<Props>) {
   const { changes, marked } = differences(pair);
+  const source = pair.forked ? "FORK" : "MY DESIGN";
   return <div className="rp-comparison">
-    <div className="rp-kicker">{examples ? "EXAMPLE" : "MY DESIGN"} · SHARED TRAFFIC</div>
+    <div className="rp-kicker">{examples ? "EXAMPLE" : source} · SHARED TRAFFIC</div>
     <div className="rp-pair">
       {(["a", "b"] as const).map(side => {
         const arm = side === "a" ? pair.a : pair.b;
