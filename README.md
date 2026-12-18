@@ -42,6 +42,33 @@ The seed fixes one traffic sample. Try another before generalizing.
 - Open **Examples** for guided experiments with cache expiry, a slow service
   or a primary outage. **My design** returns to your own comparison.
 
+## Find the breaking point
+
+In **Compare A/B**, expand **Capacity planning**, select A or B and set
+limits for p99 in milliseconds, loss in percent and queue growth in waiting
+requests. The search uses steady traffic with your workload and policies.
+It keeps the duration, warmup and operation mix. It starts at the base rate
+or the replay ceiling, whichever is smaller.
+
+Each load gets three seeds. All three must meet the targets. The search
+doubles or halves the rate and then bisects toward a 5% interval. It tests
+the endpoints with five additional seeds and widens the interval to earlier
+observations if necessary. A confirmed interval has a passing lower endpoint
+and a failing upper endpoint on every confirmation seed. The interior may be
+noisy. These are finite trials, not a production capacity guarantee.
+
+A two-second drain counts unfinished arrivals as losses alongside failed
+requests. Queue growth is the change in mean depth from the third to the
+fourth quarter. Require at least 1,000 successes to pass. Searches run
+sequentially for up to 57 simulations, with a stop button. Reaching a
+resource limit does not count as an SLO violation.
+
+For A, if all five failing confirmation runs point to the same service or
+database, test one additional instance or read replica when available.
+The candidate uses the same five seeds at the failing rate. Only a passing
+candidate offers to replace B and set the tested traffic. This measures the
+change at one load. Run a new search on B to estimate its own range.
+
 ## Engine and validation
 
 The engine advances a simulated clock from event to event. Paired runs

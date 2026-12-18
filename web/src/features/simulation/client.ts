@@ -74,7 +74,7 @@ function retryDelay(value: string | null, attempt: number) {
   return Number.isNaN(delay) ? fallback : Math.max(fallback, delay);
 }
 
-function pause(ms: number, signal?: AbortSignal | null) {
+export function pause(ms: number, signal?: AbortSignal | null) {
   return new Promise<void>((resolve, reject) => {
     signal?.throwIfAborted();
     function cancel() {

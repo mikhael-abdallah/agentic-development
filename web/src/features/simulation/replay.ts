@@ -2,7 +2,7 @@ import type { Design } from "@/lib/design";
 import type { Topology, Workload } from "@/lib/topology";
 import { ask, together } from "./client";
 
-const steady = { id: "none", title: "Steady traffic", hint: "Compare routing and request policies without a fault." } as const;
+export const steady = { id: "none", title: "Steady traffic", hint: "Compare routing and request policies without a fault." } as const;
 
 export const incidents = [
   { id: "surge", title: "Traffic spike", hint: "Traffic rises to 10× the base rate, then returns to normal." },

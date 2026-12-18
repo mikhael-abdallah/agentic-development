@@ -318,3 +318,14 @@ describe("canvas comparison", () => {
     expect(screen.getAllByText("0%").length).toBeGreaterThan(0);
   });
 });
+
+it("identifies a broken B policy in capacity planning without blocking A", async () => {
+  await open();
+  click("Architecture B");
+  change("DB shards", "0");
+  expect(screen.getByText("Find Breaking Point")).toHaveProperty("disabled", false);
+  change("Variant", "B");
+  expect(screen.getByText("Find Breaking Point")).toHaveProperty("disabled", true);
+  expect(screen.getAllByText(/Architecture B needs 1–16/)).toHaveLength(2);
+  expect(screen.queryByText(/Architecture A needs 1–16/)).toBeNull();
+});
