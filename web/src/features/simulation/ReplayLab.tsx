@@ -5,6 +5,7 @@ import { layoutOf, type Design, whyNotRun } from "@/lib/design";
 import type { Topology, Workload } from "@/lib/topology";
 import { capture, choose, compare, demo, fromCanvas, incidents, steady, targets, type Arm, type Pair, type Policy } from "./replay";
 import { CapacityPanel } from "./CapacityPanel";
+import { ReplicationLab } from "./ReplicationLab";
 import { ReplayCharts } from "./ReplayCharts";
 import { Differences } from "./Differences";
 import { invalid } from "./experiment";
@@ -305,6 +306,7 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
       <section className="rp-output" aria-label="Replay results" aria-busy={busy}>
         <Differences pair={pair} edit={Editor ? edit : undefined} examples={examples} />
         <CapacityPanel pair={pair} disabled={busy} issueFor={variant => capacityIssue(pair, variant)} accept={set} />
+        <ReplicationLab pair={pair} />
         <Output result={result} error={error} busy={busy} pair={pair} />
       </section>
     </div>}

@@ -1,0 +1,8 @@
+.rep-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:.75rem }
+.rep-control,.rep-log { border:1px solid #393c48; background:#111319; border-radius:.6rem; padding:.85rem; margin-top:.85rem }
+.rep-control .cap-form { grid-template-columns:repeat(3,minmax(0,1fr)); margin:.7rem 0 }
+.rep-actions { display:flex; gap:.65rem; flex-wrap:wrap }
+.rep-actions button + button { background:#272b33; color:#d3d7e1 }
+.rep-log .cap-history { max-height:17rem }
+.rep-log td:nth-child(2),.rep-log th:nth-child(2) { text-align:left }
+.rep-log td { font-variant-numeric:tabular-nums }
