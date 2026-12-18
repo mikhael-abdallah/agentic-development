@@ -30,11 +30,11 @@ func (a attempt) key() uint64 {
 }
 
 func (r *replay) offer(q *root) {
-	if r.clock >= r.measureFrom {
+	if r.measuring() {
 		r.result.Frames[r.index(r.clock)].Arrivals++
 	}
 	if limit := r.plan.Policy.Inflight; limit > 0 && r.pendingRoots >= limit {
-		if r.clock >= r.measureFrom {
+		if r.measuring() {
 			r.result.Shed++
 		}
 		r.record(q, false)
@@ -58,7 +58,7 @@ func (r *replay) launch(q *root, counter *int) {
 	}
 	q.active++
 	q.sent++
-	if r.clock >= r.measureFrom {
+	if r.measuring() {
 		r.result.Attempts++
 		if counter != nil {
 			(*counter)++
@@ -120,7 +120,8 @@ func (r *replay) settle(q *root, ok bool) {
 }
 
 func (r *replay) record(q *root, ok bool) {
-	if r.clock < r.measureFrom {
+	r.outcome(q, ok)
+	if !r.measuring() {
 		return
 	}
 	i := r.index(r.clock)
@@ -137,7 +138,7 @@ func (r *replay) allowProbe(q *root) bool {
 		r.probing = true
 		return true
 	}
-	if r.clock >= r.measureFrom {
+	if r.measuring() {
 		r.result.Blocked++
 	}
 	if q.active == 0 {
