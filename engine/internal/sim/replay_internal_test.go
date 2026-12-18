@@ -62,3 +62,21 @@ func TestFreePrimaryTakesWaitingRead(t *testing.T) {
 		t.Fatal("read stranded while primary was idle")
 	}
 }
+
+func TestTraceLimitsAndTieBreaking(t *testing.T) {
+	t.Parallel()
+	r := replay{engine: &engine{horizon: time.Second}, candidates: []candidate{{time.Millisecond, 5}, {time.Millisecond, 2}}}
+	r.result.Total.P99 = 1
+	r.selectTail()
+	if r.result.P99Request != 2 {
+		t.Fatal("latency ties must choose the earlier arrival")
+	}
+	a := attempt{root: &root{trace: &Trace{}}}
+	for i := range 260 {
+		a.number = uint64(i + 1)
+		r.stage(a, "service", "queue")
+	}
+	if len(a.trace.Spans) != 256 || !a.trace.Truncated {
+		t.Fatal("missing trace cap")
+	}
+}

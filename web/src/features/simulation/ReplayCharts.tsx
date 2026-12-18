@@ -1,3 +1,4 @@
+import { Waterfall } from "./Waterfall";
 import { useState } from "react";
 import type { Arm, Pair, Report } from "./replay";
 
@@ -163,6 +164,7 @@ export function ReplayCharts(results: Readonly<Results>) {
     <div className="rp-plots">
       {metrics.map(axis => <Chart {...results} index={index} select={select} key={axis[0]} axis={axis} />)}
     </div>
+    <Waterfall {...results} />
     <Counters a={a} b={results.b} />
   </>;
 }

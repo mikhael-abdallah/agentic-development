@@ -12,12 +12,13 @@ import (
 
 // Plan is opt-in. A normal Run retains its original streams and drain contract.
 type Plan struct {
-	DrainMS  int    `json:"drainMs,omitempty"`
-	Incident string `json:"incident"`
-	Target   string `json:"target"`
-	Start    int    `json:"start"`
-	End      int    `json:"end"`
-	Policy   Policy `json:"policy"`
+	TraceRequest uint64 `json:"traceRequest,omitempty"`
+	DrainMS      int    `json:"drainMs,omitempty"`
+	Incident     string `json:"incident"`
+	Target       string `json:"target"`
+	Start        int    `json:"start"`
+	End          int    `json:"end"`
+	Policy       Policy `json:"policy"`
 }
 
 type Policy struct {
@@ -46,21 +47,24 @@ type Frame struct {
 }
 
 type Report struct {
-	Cohort   *Cohort        `json:"cohort,omitempty"`
-	Frames   []Frame        `json:"frames"`
-	Total    Frame          `json:"total"`
-	Attempts int            `json:"attempts"`
-	Hedges   int            `json:"hedges"`
-	Retries  int            `json:"retries"`
-	Blocked  int            `json:"blocked"`
-	Shed     int            `json:"shed"`
-	Misses   int            `json:"misses"`
-	Joined   int            `json:"joined"`
-	Calls    map[string]int `json:"calls"`
+	P99Request uint64         `json:"p99Request,omitempty"`
+	Trace      *Trace         `json:"trace,omitempty"`
+	Cohort     *Cohort        `json:"cohort,omitempty"`
+	Frames     []Frame        `json:"frames"`
+	Total      Frame          `json:"total"`
+	Attempts   int            `json:"attempts"`
+	Hedges     int            `json:"hedges"`
+	Retries    int            `json:"retries"`
+	Blocked    int            `json:"blocked"`
+	Shed       int            `json:"shed"`
+	Misses     int            `json:"misses"`
+	Joined     int            `json:"joined"`
+	Calls      map[string]int `json:"calls"`
 }
 
 type replay struct {
-	samples []time.Duration
+	candidates []candidate
+	samples    []time.Duration
 	*engine
 	plan                   Plan
 	start, end             time.Duration
@@ -206,6 +210,7 @@ func (r *replay) runReplay() (Report, error) {
 	}
 	r.aggregate()
 	r.finishCohort()
+	r.selectTail()
 	return r.result, nil
 }
 
@@ -238,7 +243,7 @@ func (r *replay) arrivals() {
 	r.later(gap, func() {
 		r.sequence++
 		key := requestID(r.sequence, r.rng.seed)
-		req := &root{at: r.clock, op: r.operation(rng.Float64()), id: key}
+		req := &root{ordinal: r.sequence, at: r.clock, op: r.operation(rng.Float64()), id: key}
 		r.arrivals()
 		r.offer(req)
 	})

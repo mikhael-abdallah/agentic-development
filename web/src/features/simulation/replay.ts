@@ -56,7 +56,22 @@ interface Frame {
   queue: number;
 }
 
+export interface Trace {
+  request: number;
+  operation: string;
+  elapsedMs: number;
+  winner: number;
+  outcome: string;
+  truncated: boolean;
+  spans: {
+    attempt: number; component: string; phase: string;
+    offsetMs: number; durationMs: number; open: boolean;
+  }[];
+}
+
 export interface Report {
+  trace?: Trace;
+  p99Request?: number;
   total: Frame;
   frames: Frame[];
   attempts: number;
@@ -140,7 +155,7 @@ export function demo(incident: Incident = incidents[0]): Pair {
   };
 }
 
-function run(pair: Pair, arm: Arm, signal: AbortSignal) {
+function run(pair: Pair, arm: Arm, signal: AbortSignal, traceRequest?: number) {
   const { start, end, workload } = pair;
   const { topology, target, policy } = arm;
   const id = pair.incident.id;
@@ -149,13 +164,13 @@ function run(pair: Pair, arm: Arm, signal: AbortSignal) {
   if (id === "cascade") incident = "slow";
   return ask("/simulate", {
     method: "POST", signal, headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ topology, workload, experiment: { start: incident === "none" ? 0 : start, end: incident === "expiry" || incident === "none" ? 100 : end, incident, target, policy } }),
+    body: JSON.stringify({ topology, workload, experiment: { start: incident === "none" ? 0 : start, end: incident === "expiry" || incident === "none" ? 100 : end, incident, target, policy, traceRequest } }),
   }) as Promise<Report>;
 }
 
-export async function compare(pair: Pair, signal: AbortSignal) {
+export async function compare(pair: Pair, signal: AbortSignal, traceRequest?: number) {
   const [a, b] = await together(group =>
-    Promise.all([run(pair, pair.a, group), run(pair, pair.b, group)]), signal);
+    Promise.all([run(pair, pair.a, group, traceRequest), run(pair, pair.b, group, traceRequest)]), signal);
   if (!Array.isArray(a.frames) || !Array.isArray(b.frames) || !a.frames.length || a.frames.some((frame, i) => frame.arrivals !== b.frames.at(i)?.arrivals)
     || a.frames.length !== b.frames.length) {
     throw new Error("The engine did not return matching arrival streams. Check the replay API.");
