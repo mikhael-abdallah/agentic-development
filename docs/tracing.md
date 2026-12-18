@@ -27,5 +27,6 @@ Times are simulated milliseconds relative to arrival. The elapsed time is
 the logical outcome or the cutoff for a pending request. An unfinished bar
 ends at that cutoff. Each attempt serializes its own stages. A winning
 attempt can finish while a duplicate is still using resources. A shared
-cache fill is a wait on another request, whose internal work is outside
-this trace. Captures are limited to 256 spans and report truncation.
+cache fill can belong to another attempt of this same request or to a
+different request. Only attempts of the selected request appear in this
+trace. Captures are limited to 256 spans and report truncation.

@@ -1,11 +1,13 @@
 "use client";
 
-import { Activity, type ComponentType, type PropsWithChildren, useEffect, useRef, useState } from "react";
-import { layoutOf, type Design, whyNotOffer, whyNotRun } from "@/lib/design";
+import { Activity, memo, type ComponentType, type PropsWithChildren, useEffect, useRef, useState } from "react";
+import { layoutOf, type Design, whyNotRun } from "@/lib/design";
 import type { Topology, Workload } from "@/lib/topology";
 import { capture, choose, compare, demo, fromCanvas, incidents, targets, type Arm, type Pair, type Policy } from "./replay";
 import { ReplayCharts } from "./ReplayCharts";
 import { Differences } from "./Differences";
+import { invalid } from "./experiment";
+import { Transfer } from "./Transfer";
 import "./replay.css";
 
 export interface VariantProps {
@@ -168,41 +170,14 @@ function useComparison() {
     }
   }
   useEffect(() => () => { active.current?.abort(); }, []);
-  return { run, pair, set, result, busy, error };
-}
-
-function integerIn(value: number, low: number, high: number) {
-  return Number.isInteger(value) && value >= low && value <= high;
-}
-
-function policyIssue(arm: Arm, name: string) {
-  const { shards, inflight, hedgeMs } = arm.policy;
-  if (!integerIn(shards, 1, 16)) return name + " needs 1–16 database shards.";
-  if (!integerIn(inflight, 0, 100000)) return name + " needs an integer in-flight cap from 0 to 100000.";
-  if (!integerIn(hedgeMs, 0, 5000)) return name + " needs an integer hedge delay from 0 to 5000 ms.";
-  return "";
-}
-
-function invalid(pair: Pair) {
-  const policy = policyIssue(pair.a, "Architecture A") || policyIssue(pair.b, "Architecture B");
-  if (policy) return policy;
-  const w = pair.workload;
-  if (!Number.isFinite(w.rateRps) || w.rateRps < 0.001 || w.rateRps > 1e9) return "Enter a valid arrival rate.";
-  if (!integerIn(w.durationMs, 100, 120000)) return "Enter a duration from 100 to 120000 ms.";
-  if (!integerIn(w.seed, 0, Number.MAX_SAFE_INTEGER)) return "Enter a nonnegative integer seed.";
-  if (w.warmupFraction > 0.95) return "Reduce warmup to at most 95% in Design.";
-  return whyNotOffer(w) ?? incidentIssue(pair);
-}
-
-function incidentIssue(pair: Pair) {
-  if (pair.incident.id === "none") return "";
-  if (!integerIn(pair.start, 0, 99)) return "Enter a start percentage from 0 to 99.";
-  if (pair.incident.id !== "expiry" && !integerIn(pair.end, 1, 100)) return "Enter an end percentage from 1 to 100.";
-  if (pair.incident.id !== "expiry" && pair.start >= pair.end) return "Choose an end time after the start.";
-  if ("kind" in pair.incident && (!pair.a.target || !pair.b.target)) {
-    return "Both architectures need a " + pair.incident.kind + " target.";
+  function replace(next: Pair) {
+    active.current?.abort();
+    running(false);
+    save(undefined);
+    fail("");
+    set(next);
   }
-  return "";
+  return { run, pair, set, result, busy, error, replace };
 }
 
 function Mark() {
@@ -216,6 +191,8 @@ function Mark() {
 function useWorkspace(props: Props) {
   const [examples, select] = useState(false);
   const [source, track] = useState<{ original: Pair; positions: Props["positions"] }>();
+  const imported = useComparison();
+  const [forked, focusFork] = useState<boolean>();
   const mine = useComparison();
   const samples = useComparison();
   const available = !whyNotRun(props.topology);
@@ -228,6 +205,7 @@ function useWorkspace(props: Props) {
     void mine.run(original);
   }
   function switchTo(example: boolean) {
+    focusFork(current => current === undefined ? undefined : false);
     select(example);
     if (!example && available && (!source || (changed && mine.pair === source.original))) {
       refresh();
@@ -236,22 +214,29 @@ function useWorkspace(props: Props) {
     const next = example ? samples : mine;
     if (!next.result && !next.busy) void next.run(next.pair);
   }
+  function fork(next?: Pair) {
+    if (next) imported.replace({ ...next, forked: true });
+    focusFork(true);
+    select(false);
+  }
+  const current = examples ? samples : mine;
   return {
-    current: examples ? samples : mine, examples, switchTo, refresh, changed, available,
+    current: forked ? imported : current, resume: () => { if (!forked) switchTo(!available && !source); }, fork, forked, examples, switchTo, refresh, changed, available,
     canCompare: available || !!source,
   };
 }
 
 function Sources({ space }: Readonly<{ space: ReturnType<typeof useWorkspace> }>) {
-  const { examples, canCompare, available, changed, switchTo, refresh } = space;
+  const { examples, forked, canCompare, available, changed, switchTo, refresh } = space;
   return <div className="rp-section rp-source">
     <div className="rp-switch">
-      <button type="button" aria-pressed={!examples} disabled={!canCompare}
+      <button type="button" aria-pressed={!examples && !forked} disabled={!canCompare}
         onClick={() => { switchTo(false); }}>My design</button>
       <button type="button" aria-pressed={examples} onClick={() => { switchTo(true); }}>Examples</button>
+      {forked !== undefined && <button type="button" aria-pressed={forked} onClick={() => { space.fork(); }}>Fork</button>}
     </div>
     {!canCompare && <p>Connect a design on the canvas to compare your own versions.</p>}
-    {!examples && changed && <div className="rp-update">
+    {!examples && !forked && changed && <div className="rp-update">
       <p>The original design changed. Your comparison is preserved.</p>
       {available && <button className="rp-link" type="button" onClick={refresh}>Replace both from canvas</button>}
     </div>}
@@ -267,7 +252,7 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
   const { pair, set, run, result, busy, error } = current;
   const issue = invalid(pair);
   const start = () => {
-    if (!open) space.switchTo(!space.canCompare);
+    if (!open) space.resume();
     show(true);
   };
   const Editor = props.editor;
@@ -283,10 +268,16 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
   return <>
     <header className="rp-top">
       <h1><Mark />System Design Simulator</h1>
-      {!editing && <div className="rp-switch">
-        <button type="button" aria-pressed={!open} onClick={() => { show(false); }}>Design</button>
-        <button type="button" aria-pressed={open} onClick={start}>Compare A/B</button>
-      </div>}
+      <div className="rp-switch" hidden={!!editing}>
+        <Transfer pair={pair} editing={!!editing} visible={open} fork={next => {
+          space.fork(next);
+          pick("a");
+          finish();
+          show(true);
+        }} />
+        {!editing && <><button type="button" aria-pressed={!open} onClick={() => { show(false); }}>Design</button>
+        <button type="button" aria-pressed={open} onClick={start}>Compare A/B</button></>}
+      </div>
     </header>
     <Activity mode={open ? "hidden" : "visible"}>{props.children}</Activity>
     {editing && Editor && <Editor initial={snapshot(arm)} workload={pair.workload}
@@ -309,6 +300,8 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
   </>;
 }
 
+const LastCharts = memo(ReplayCharts);
+
 function Output({ result, error, busy, pair }: Readonly<Pick<ReturnType<typeof useComparison>, "result"|"error"|"busy"|"pair">>) {
   return (
       <>
@@ -321,7 +314,7 @@ function Output({ result, error, busy, pair }: Readonly<Pick<ReturnType<typeof u
         {error && <p role="alert">{error}</p>}
         {busy && <p role="status">Replaying the shared workload…</p>}
         {result && result.pair !== pair && !busy && <p className="rp-changed" role="status">Showing the previous run. Run the comparison to apply changes.</p>}
-        {result && <ReplayCharts {...result} />}
+        {result && <LastCharts {...result} />}
       </>
   );
 }

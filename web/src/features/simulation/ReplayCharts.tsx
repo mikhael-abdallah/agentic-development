@@ -1,5 +1,6 @@
 import { Waterfall } from "./Waterfall";
 import { useState } from "react";
+import { CostComparison } from "./CostComparison";
 import type { Arm, Pair, Report } from "./replay";
 
 type Metric = "p50" | "p95" | "p99" | "rate" | "util" | "queue";
@@ -166,5 +167,6 @@ export function ReplayCharts(results: Readonly<Results>) {
     </div>
     <Waterfall {...results} />
     <Counters a={a} b={results.b} />
+    <CostComparison {...results} />
   </>;
 }

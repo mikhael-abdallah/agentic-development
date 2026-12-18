@@ -33,6 +33,18 @@ At steady load, doubling the pool barely changes p99. During the spike it
 helps considerably, yet both designs still fail thousands of requests.
 The seed fixes one traffic sample. Try another before generalizing.
 
+## Share an experiment
+
+In **Compare A/B**, open **Share / import**. Save a named snapshot in this
+browser, download either diagram as SVG, or send both variants together with
+**Copy link** or **Export JSON**. A link carries the settings in its URL
+fragment. Everyone with the link can read them. Use JSON for large designs.
+
+Opening a link or importing a file shows a preview. **Open as fork** loads an
+independent, editable comparison. It leaves your original canvas and **My
+design** intact. Choose **Run comparison** to compute fresh results. Check
+the revision warning before comparing measurements across deployments.
+
 ## What to explore
 
 - Connect clients, load balancers, services, caches and databases. Model
@@ -48,15 +60,19 @@ The engine advances a simulated clock from event to event. Paired runs
 share arrivals and operations even when routing diverges. Keep component
 IDs stable so corresponding service-time samples stay paired.
 
-The [M/M/1 test](engine/internal/sim/oracle_test.go) compares mean latency
-in the standard simulation with an analytical single-server queue across
-several utilizations. That check covers a specific queue model. Tail
-latency, multi-stage failures and production capacity need separate evidence.
+The [M/M/1 sweep](engine/internal/sim/oracle_test.go) checks mean latency
+at several loads. [Erlang C and Little’s law](engine/internal/sim/cohort_test.go)
+check the single and three-server models and the replay occupancy accounting.
+The [paired worker experiment](docs/paired-worker.md) measures the gap between
+simulated time and a real Go queue under the same arrivals and service demand.
+It includes commands and per-seed observations.
 
-Replays stop at the horizon. Their percentiles include successful completions
-only, and some work admitted during warmup may finish inside the window.
-Look at failures and queue depth alongside p99. A fast response among
-survivors can hide overload.
+Replay charts count successful completions for latency within the window,
+including requests that arrived during warmup. A fast response among survivors
+can hide overload. For an arrival-based measurement, set `experiment.drainMs`
+to 1–10,000. The separate `cohort` reports completed, failed and pending
+requests that arrived after warmup. Drain completions do not inflate the
+window's throughput. Tail latency and multi-stage failures need separate checks.
 
 ## Agentic development and quality gates
 
