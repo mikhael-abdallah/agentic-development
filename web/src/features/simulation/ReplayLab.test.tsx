@@ -32,7 +32,7 @@ async function open() {
   return posts;
 }
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("paired replay", () => {
   it("distinguishes adjacent 125 microsecond intervals after warmup", () => {
@@ -113,6 +113,20 @@ describe("paired replay", () => {
     click("Run comparison");
     await waitFor(() => { expect(screen.queryByText(/previous run/)).toBeNull(); });
     expect(screen.getByRole("heading", { name: "Steady traffic" })).toBeDefined();
+  });
+
+  it("cancels a delayed retry when the other side fails", async () => {
+    vi.useFakeTimers();
+    const send = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("Too many requests", { status: 429 }))
+      .mockResolvedValueOnce(Response.json({ error: "Invalid topology" }, { status: 400 }));
+    vi.stubGlobal("fetch", send);
+    const controller = new AbortController();
+    await expect(compare(demo(), controller.signal)).rejects.toThrow("Invalid topology");
+    await vi.runAllTimersAsync();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(controller.signal.aborted).toBe(false);
   });
 
   it("pairs every example and refuses incomparable streams", async () => {

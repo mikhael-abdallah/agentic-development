@@ -1,6 +1,6 @@
 import type { Design } from "@/lib/design";
 import type { Topology, Workload } from "@/lib/topology";
-import { ask } from "./client";
+import { ask, together } from "./client";
 
 const steady = { id: "none", title: "Steady traffic", hint: "Compare routing and request policies without a fault." } as const;
 
@@ -154,7 +154,8 @@ function run(pair: Pair, arm: Arm, signal: AbortSignal) {
 }
 
 export async function compare(pair: Pair, signal: AbortSignal) {
-  const [a, b] = await Promise.all([run(pair, pair.a, signal), run(pair, pair.b, signal)]);
+  const [a, b] = await together(group =>
+    Promise.all([run(pair, pair.a, group), run(pair, pair.b, group)]), signal);
   if (!Array.isArray(a.frames) || !Array.isArray(b.frames) || !a.frames.length || a.frames.some((frame, i) => frame.arrivals !== b.frames.at(i)?.arrivals)
     || a.frames.length !== b.frames.length) {
     throw new Error("The engine did not return matching arrival streams. Check the replay API.");

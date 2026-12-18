@@ -102,6 +102,23 @@ describe("SimulationPanel", () => {
     expect(textOf(".results__nodes")).toContain("60%");
   });
 
+  it("samples all five seeds with at most two requests in flight", async () => {
+    let active = 0;
+    let peak = 0;
+    const send = vi.fn(async () => {
+      peak = Math.max(peak, ++active);
+      await Promise.resolve();
+      --active;
+      return Response.json(BODY);
+    });
+    vi.stubGlobal("fetch", send);
+    panel();
+    fireEvent.click(screen.getByRole("button", { name: /Run simulation/ }));
+    await screen.findByText(/How much of that was luck/);
+    expect(send).toHaveBeenCalledTimes(SEEDS);
+    expect(peak).toBe(2);
+  });
+
   // The point of the spread, and the reason a run is several runs. A design
   // that ran once and printed a range would be printing a range of one number
   // and calling it evidence.
@@ -193,6 +210,7 @@ describe("SimulationPanel", () => {
       expect(screen.getByRole("alert").textContent).toBe("requests would flow in a circle");
     });
     expect(screen.queryByText("Throughput")).toBeNull();
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
   });
 
   it("re-enables the button after a failure, so a fixed design can be run", async () => {
