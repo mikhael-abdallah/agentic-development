@@ -1,10 +1,67 @@
-# agentic-development
+# System Design Simulator
 
-A public lab where I practice **agentic development** and **system architecture design**.
+[**Try the live demo**](https://simulator.mikhaelabdallah.com.br/) · [Run locally](#running-the-simulator) · [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md)
 
-The premise: code here is written by AI agents, not reviewed line-by-line by me. Instead, the repository itself enforces quality through automated guardrails — my job is designing the system, the constraints, and the pipeline that keeps the AI honest.
+Draw a system, introduce a failure and replay the same traffic against two
+designs. The simulator pairs a Go discrete-event engine with a TypeScript
+and Next.js editor. No account or installation is required for the demo.
 
-## Guardrails
+![URL shortener under a tenfold spike. Four redirect instances reach 1,134 ms p99 and eight reach 609 ms.](docs/replay.svg)
+
+## Try one change
+
+1. In **Design**, load **URL shortener** under **Start from**. Keep the preset
+   workload of 300 requests/s for 60 seconds, 20% warmup and seed 1.
+2. Open **Compare A/B**. Both variants start with your design. Check that
+   the two results match before changing anything.
+3. Select **Edit B**, open **Redirect service**, change its instances from 4
+   to 8 and choose **Apply to B**. The original canvas stays intact.
+4. Choose **Run comparison**. Repeat with **Traffic spike** from 25% to 60%
+   of the measured window. Inspect the charts to follow the queue.
+
+Measured with [engine revision 1deff60](https://github.com/mikhael-abdallah/agentic-development/tree/1deff601816c822f4fa7ec68bf24337857b87cc6/engine).
+The chart shows the p99 for each interval. The table uses the whole window.
+
+| Workload | Redirect instances | Completions/s | p99 (ms) | Failed |
+| --- | ---: | ---: | ---: | ---: |
+| Steady | 4 | 301.4 | 89.6 | 0 |
+| Steady | 8 | 301.4 | 87.0 | 0 |
+| Spike | 4 | 383.5 | 1,134.1 | 41,101 |
+| Spike | 8 | 560.2 | 609.5 | 32,616 |
+
+At steady load, doubling the pool barely changes p99. During the spike it
+helps considerably, yet both designs still fail thousands of requests.
+The seed fixes one traffic sample. Try another before generalizing.
+
+## What to explore
+
+- Connect clients, load balancers, services, caches and databases. Model
+  endpoint costs, finite queues, indexes and read replicas.
+- Change one policy at a time, including consistent hashing, retry backoff,
+  request coalescing, circuit breakers and hedged reads.
+- Open **Examples** for guided experiments with cache expiry, a slow service
+  or a primary outage. **My design** returns to your own comparison.
+
+## Engine and validation
+
+The engine advances a simulated clock from event to event. Paired runs
+share arrivals and operations even when routing diverges. Keep component
+IDs stable so corresponding service-time samples stay paired.
+
+The [M/M/1 test](engine/internal/sim/oracle_test.go) compares mean latency
+in the standard simulation with an analytical single-server queue across
+several utilizations. That check covers a specific queue model. Tail
+latency, multi-stage failures and production capacity need separate evidence.
+
+Replays stop at the horizon. Their percentiles include successful completions
+only, and some work admitted during warmup may finish inside the window.
+Look at failures and queue depth alongside p99. A fast response among
+survivors can hide overload.
+
+## Agentic development and quality gates
+
+AI agents contribute through the [repository workflow](AGENTS.md). The
+guardrails enforce architecture, test coverage, security and review rules.
 
 `main` is protected: changes land only through pull requests, no direct pushes,
 no force pushes, squash merges only. Auto-merge is on — a green PR merges
@@ -96,9 +153,7 @@ cd engine && go run ./cmd/engined -addr :8080     # the API, on :8080
 with `NEXT_PUBLIC_ENGINE_URL=http://localhost:8080` in `web/.env.local` so the
 app knows where the engine went.
 
-### Paired incident replays
-
-Open **Compare A/B** to run the two examples under the same incident. For your own designs, select A and choose **Use canvas**, edit the topology in **Design**, then repeat for B. Each capture updates the shared workload. Pick an incident, check the targets and choose **Run comparison**. Inspect a chart to see all six metrics for that interval.
+### Paired incident replays over HTTP
 
 To compare designs through the API, POST each to `/simulate` with the same workload, seed and optional `experiment` field. Map the target to the corresponding component ID in each design.
 
@@ -109,16 +164,6 @@ For example, use `{"incident":"slow","target":"api","start":25,"end":60,"policy"
 - Allow two retries with `immediate` or jittered `backoff`. The breaker trips after five failures and probes after 1 s. A hedge duplicates a pending read once. Late responses consume capacity.
 - Each of 40 frames counts events by time, including completions of warmup work. Work stops at the horizon. Latency percentiles (ms) cover successful completions only. Rate is completions/s. Queue depth averages all waiting work. Utilization is the highest mean occupancy of any pool over the selected interval or measurement window.
 - Routing cannot change the arrival and operation stream. Keep IDs stable for paired service draws. Replays support up to 64 components, 256 operations and 256-byte IDs and operation names.
-
-## Roadmap
-
-First project: an interactive **system design simulator** — drag components onto a canvas (databases, caches, queues), set a target load, and watch simulated latency/throughput expose the bottlenecks. Structure and boundaries are specified up front in [ARCHITECTURE.md](ARCHITECTURE.md), so both the agents and the guardrails know where every file belongs.
-
-## Status
-
-The guardrails are in place and the simulator runs: a discrete-event engine
-checked against a closed-form queue model, a canvas to design on, and the URL
-shortener as the first scenario.
 
 ## Security
 

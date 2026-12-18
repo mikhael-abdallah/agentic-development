@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 360" role="img" aria-labelledby="title desc">
+  <title id="title">URL shortener under a tenfold traffic spike</title>
+  <desc id="desc">Measured p99 of completed requests over 40 intervals. Doubling redirect instances cuts overall p99 from 1134 to 609 ms. Both variants still reject traffic.</desc>
+  <style>
+    text {font: 16px system-ui,sans-serif; fill:#a9b9d3}
+    .title {font-size:24px; font-weight:600; fill:white}
+    .a {fill:#75baff} .b {fill:#6de2c5}
+    @media (prefers-reduced-motion:no-preference) {
+      .trace {stroke-dasharray:1;animation: draw 7s ease infinite}
+      @keyframes draw {0% {stroke-dashoffset:1} 60%,100% {stroke-dashoffset:0}}
+    }
+  </style>
+  <rect width="1000" height="360" fill="#101b2d" rx="18"/>
+  <text x="36" y="48" class="title">URL shortener · p99 latency</text>
+  <text x="36" y="82">300 req/s baseline · seed 1</text>
+  <text x="570" y="46" class="a">A · 4 instances</text><text x="570" y="81" class="title">1,134 ms</text>
+  <text x="784" y="46" class="b">B · 8 instances</text><text x="784" y="81" class="title">609 ms</text>
+  <rect x="309.5" y="109" width="294" height="175" fill="#ffc96e" opacity=".09"/>
+  <text x="456" y="130" text-anchor="middle" style="fill:#ffcf8f">3,000 req/s</text>
+  <path d="M99 284H940 M99 207.2H940 M99 130.4H940" stroke="#34425a"/>
+  <g text-anchor="end"><text x="85" y="290">0</text><text x="85" y="213">600</text><text x="85" y="136">1,200</text></g>
+  <g stroke-width="3" stroke-linejoin="round" fill="none">
+    <polyline class="trace" stroke="#75baff" pathLength="1" points="110,273.5 131,274.6 152,277.5 173,274.1 194,269.1 215,271.8 236,270.8 257,276.8 278,275.8 299,272.0 320,154.4 341,138.2 362,131.2 383,157.2 404,136.7 425,136.4 446,156.9 467,154.7 488,135.2 509,142.5 530,142.9 551,149.0 572,150.7 593,146.1 614,132.7 635,149.3 656,270.4 677,274.0 698,276.0 719,273.6 740,276.0 761,274.9 782,268.9 803,271.2 824,270.9 845,270.8 866,269.0 887,265.7 908,275.5 929,274.5"/>
+    <polyline class="trace" stroke="#6de2c5" pathLength="1" points="110,273.5 131,274.6 152,278.4 173,274.1 194,269.1 215,271.8 236,271.0 257,276.8 278,275.8 299,272.3 320,215.3 341,189.2 362,205.1 383,204.8 404,205.0 425,205.1 446,203.9 467,203.4 488,199.4 509,204.9 530,206.8 551,201.9 572,203.1 593,203.4 614,207.5 635,273.8 656,271.9 677,274.0 698,276.0 719,273.6 740,276.0 761,274.9 782,268.9 803,271.2 824,270.8 845,270.8 866,269.4 887,264.0 908,275.6 929,274.5"/>
+  </g>
+  <text x="99" y="322">0 s</text><text x="310" y="322">12 s</text><text x="604" y="322">28.8 s</text>
+  <text x="940" y="322" text-anchor="end">48 s after warmup</text>
+</svg>
