@@ -13,6 +13,8 @@ const bool: Rule = value => typeof value === "boolean";
 const real: Rule = value => typeof value === "number" && value >= 0 && Number.isFinite(value);
 const natural: Rule = value => typeof value === "number" && value >= 0 && Number.isSafeInteger(value);
 const positive: Rule = value => typeof value === "number" && value > 0 && real(value);
+const duration: Rule = value => real(value) && Number(value) < 2 ** 63 / 1e6;
+const serviceTime: Rule = value => positive(value) && duration(value);
 const count: Rule = value => positive(value) && natural(value);
 const ratio: Rule = value => typeof value === "number" && value >= 0 && value <= 1;
 const choice = (...names: readonly string[]): Rule => value => typeof value === "string" && names.includes(value);
@@ -37,24 +39,24 @@ const base = { id, label: optional(string) };
 const column = shape({ name: id, indexed: bool });
 const table = shape({ name: id, rows: count, columns: list(column) });
 const query = shape({ operation: id, table: id, by: id, rowsMatched: count });
-const endpoint = shape({ name: id, operation: id, meanServiceMs: positive });
+const endpoint = shape({ name: id, operation: id, meanServiceMs: serviceTime });
 const nodes = [
   shape({ ...base, kind: choice("client") }),
   shape({ ...base, kind: choice("loadBalancer"), loadBalancer: shape({
-    algorithm: choice(...ALGORITHMS), overheadMs: real,
+    algorithm: choice(...ALGORITHMS), overheadMs: duration,
   }) }),
   shape({ ...base, kind: choice("service"), service: shape({
-    instances: count, meanServiceMs: positive, queueCapacity: natural, endpoints: optional(list(endpoint)),
+    instances: count, meanServiceMs: serviceTime, queueCapacity: natural, endpoints: optional(list(endpoint)),
   }) }),
   shape({ ...base, kind: choice("cache"), cache: shape({
-    hitRatio: ratio, hitLatencyMs: real, writePolicy: choice(...WRITE_POLICIES),
+    hitRatio: ratio, hitLatencyMs: duration, writePolicy: choice(...WRITE_POLICIES),
   }) }),
   shape({ ...base, kind: choice("database"), database: shape({
-    replicas: value => natural(value) && Number(value) <= 32, poolSize: count, meanReadMs: positive, meanWriteMs: positive,
-    tables: optional(list(table)), queries: optional(list(query)), scanPerMillionRowsMs: optional(positive),
+    replicas: value => natural(value) && Number(value) <= 32, poolSize: count, meanReadMs: serviceTime, meanWriteMs: serviceTime,
+    tables: optional(list(table)), queries: optional(list(query)), scanPerMillionRowsMs: optional(serviceTime),
   }) }),
 ];
-const edge = shape({ from: id, to: id, transport: optional(string), perCallMs: optional(real) });
+const edge = shape({ from: id, to: id, transport: optional(string), perCallMs: optional(duration) });
 const policy = shape({
   balance: choice("", ...ALGORITHMS, "hash"), retry: choice("", "immediate", "backoff"),
   breaker: bool, coalesce: bool, hedgeMs: natural, inflight: natural, shards: count,
@@ -97,6 +99,11 @@ function validateDatabase(db: DatabaseParams) {
     if (!t.columns.length) throw new Error("Table needs a column.");
     unique(t.columns.map(c => c.name));
   }
+  validateQueries(db);
+}
+
+function validateQueries(db: DatabaseParams) {
+  const tables = db.tables ?? [];
   const queries = db.queries ?? [];
   unique(queries.map(q => q.operation));
   for (const q of queries) {
@@ -104,6 +111,9 @@ function validateDatabase(db: DatabaseParams) {
     if (!table?.columns.some(c => c.name === q.by) || q.rowsMatched > table.rows) {
       throw new Error("Query needs a matching table, column and row count.");
     }
+    const indexed = table.columns.find(c => c.name === q.by)?.indexed;
+    const rows = indexed ? q.rowsMatched : table.rows;
+    if (!duration(rows / 1e6 * Number(db.scanPerMillionRowsMs))) throw new Error("Scan exceeds simulation clock.");
   }
 }
 

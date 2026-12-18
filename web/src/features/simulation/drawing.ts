@@ -14,6 +14,20 @@ function crosses(a: Position, b: Position, points: Position[]) {
   });
 }
 
+// Approach the destination along the final segment. Place the triangle
+// outside its 180 × 72 box so the node cannot paint over the arrow.
+function arrow(b: Position, dx: number, dy: number) {
+  const scale = Math.max(Math.abs(dx) / 90, Math.abs(dy) / 36);
+  if (!scale) return "";
+  const x = b.x + 90 - dx / scale;
+  const y = b.y + 36 - dy / scale;
+  const length = Math.hypot(dx, dy);
+  const u = dx / length;
+  const v = dy / length;
+  return [x, y, x - 13 * u - 6 * v, y - 13 * v + 6 * u,
+    x - 13 * u + 6 * v, y - 13 * v - 6 * u].join(" ");
+}
+
 // Only create fixed SVG elements. All user labels are plain text nodes.
 export function drawing(arm: Arm) {
   const ns = "http://www.w3.org/2000/svg";
@@ -22,7 +36,7 @@ export function drawing(arm: Arm) {
   const points = Array.from(positions.values());
   const xs = points.map(p => p.x);
   const ys = points.map(p => p.y);
-  const x = Math.min(...xs) - 18;
+  let x = Math.min(...xs) - 18;
   const y = Math.min(...ys) - 18;
   let lane = y;
   function add(tag: string, attrs: Record<string, string | number>) {
@@ -31,14 +45,15 @@ export function drawing(arm: Arm) {
     root.append(child);
     return child;
   }
-  for (const edge of arm.topology.edges) {
-    const a = positions.get(edge.from);
-    const b = positions.get(edge.to);
-    if (!a || !b) continue;
+  function connect(a: Position, b: Position) {
     const line = { stroke: "#9a854c", "stroke-width": 3 };
+    let tip = arrow(b, b.x - a.x, b.y - a.y);
     if (crosses(a, b, points)) {
-      lane -= 16;
-      const bypass = Math.abs(b.x - a.x) < 180
+      const left = Math.abs(b.x - a.x) < 180;
+      if (left) x -= 16;
+      else lane -= 16;
+      tip = left ? arrow(b, 1, 0) : arrow(b, 0, 1);
+      const bypass = left
         ? ["H", x, "V", b.y + 36]
         : ["V", lane, "H", b.x + 90];
       const d = ["M", a.x + 90, a.y + 36, ...bypass, "L", b.x + 90, b.y + 36].join(" ");
@@ -46,6 +61,12 @@ export function drawing(arm: Arm) {
     } else {
       add("line", { x1: a.x + 90, y1: a.y + 36, x2: b.x + 90, y2: b.y + 36, ...line });
     }
+    if (tip) add("polygon", { points: tip, fill: line.stroke });
+  }
+  for (const edge of arm.topology.edges) {
+    const a = positions.get(edge.from);
+    const b = positions.get(edge.to);
+    if (a && b) connect(a, b);
   }
   for (const node of arm.topology.nodes) {
     const at = positions.get(node.id);

@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, type ComponentType, type PropsWithChildren, useEffect, useRef, useState } from "react";
+import { Activity, memo, type ComponentType, type PropsWithChildren, useEffect, useRef, useState } from "react";
 import { layoutOf, type Design, whyNotRun } from "@/lib/design";
 import type { Topology, Workload } from "@/lib/topology";
 import { capture, choose, compare, demo, fromCanvas, incidents, targets, type Arm, type Pair, type Policy } from "./replay";
@@ -269,7 +269,7 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
     <header className="rp-top">
       <h1><Mark />System Design Simulator</h1>
       <div className="rp-switch" hidden={!!editing}>
-        <Transfer pair={pair} visible={open} fork={next => {
+        <Transfer pair={pair} editing={!!editing} visible={open} fork={next => {
           space.fork(next);
           pick("a");
           finish();
@@ -300,6 +300,8 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
   </>;
 }
 
+const LastCharts = memo(ReplayCharts);
+
 function Output({ result, error, busy, pair }: Readonly<Pick<ReturnType<typeof useComparison>, "result"|"error"|"busy"|"pair">>) {
   return (
       <>
@@ -312,7 +314,7 @@ function Output({ result, error, busy, pair }: Readonly<Pick<ReturnType<typeof u
         {error && <p role="alert">{error}</p>}
         {busy && <p role="status">Replaying the shared workload…</p>}
         {result && result.pair !== pair && !busy && <p className="rp-changed" role="status">Showing the previous run. Run the comparison to apply changes.</p>}
-        {result && <ReplayCharts {...result} />}
+        {result && <LastCharts {...result} />}
       </>
   );
 }

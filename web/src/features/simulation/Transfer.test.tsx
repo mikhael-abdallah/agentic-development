@@ -76,6 +76,21 @@ it("previews a shared comparison without posting traffic and isolates fork edits
   expect(fromLink()?.pair.workload.seed).toBe(42);
 });
 
+it("defers shared links until the variant editor releases the hidden controls", async () => {
+  setup();
+  const props = { pair: demo(), fork: vi.fn(), visible: false };
+  const { rerender } = render(<Transfer {...props} editing />);
+  history.replaceState(null, "", shareURL(writeExperiment(props.pair, revision)));
+  fireEvent(window, new HashChangeEvent("hashchange"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  rerender(<Transfer {...props} />);
+  await screen.findByText("Open as fork");
+  click("Close");
+  rerender(<Transfer {...props} editing />);
+  rerender(<Transfer {...props} />);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 it("shows a recoverable error for a broken link", async () => {
   setup();
   history.replaceState(null, "", "#compare=%");
@@ -194,4 +209,53 @@ it("checks surge-adjusted budgets and schema references before offering a fork",
   expect(() => writeExperiment(pair, revision)).not.toThrow();
   service.endpoints = ["read a", "read b"].map(name => ({ operation: "read", name, meanServiceMs: 1 }));
   expect(() => writeExperiment(pair, revision)).toThrow(/Duplicate/);
+});
+
+it("rejects timings that overflow the engine clock including computed scans", () => {
+  const pair = demo();
+  const db = pair.b.topology.nodes.find(n => n.database)?.database;
+  const service = pair.a.topology.nodes.find(n => n.service)?.service;
+  if (!db || !service) throw new Error("Example missing components");
+  service.meanServiceMs = 2 ** 63 / 1e6;
+  expect(() => writeExperiment(pair, revision)).toThrow(/Invalid experiment/);
+  service.meanServiceMs = 7;
+  db.scanPerMillionRowsMs = 5e12;
+  const key = { name: "id", indexed: false };
+  db.tables = [{ name: "t", rows: 2000000, columns: [key] }];
+  db.queries = [{ operation: "read", by: "id", table: "t", rowsMatched: 1 }];
+  expect(() => writeExperiment(pair, revision)).toThrow(/Scan exceeds/);
+  key.indexed = true;
+  expect(() => writeExperiment(pair, revision)).not.toThrow();
+});
+
+it("shows the destination of each call including a bypass", () => {
+  const arm = demo().a;
+  arm.positions = new Map([["api", { x: 0, y: 0 }], ["worker", { x: 500, y: 0 }]]);
+  const tip = () => new DOMParser().parseFromString(drawing(arm), "image/svg+xml")
+    .querySelector("polygon")?.getAttribute("points")?.split(" ").slice(0, 2);
+  arm.topology = { ...arm.topology, edges: [{ from: "api", to: "worker" }] };
+  expect(tip()).toEqual(["500", "36"]);
+  arm.topology = { ...arm.topology, edges: [{ from: "worker", to: "api" }] };
+  expect(tip()).toEqual(["180", "36"]);
+  arm.positions.set("cache", { x: 240, y: 0 });
+  expect(tip()).toEqual(["90", "0"]);
+  arm.positions.set("worker", { x: 0, y: 400 });
+  arm.positions.set("cache", { x: 0, y: 200 });
+  expect(tip()).toEqual(["0", "36"]);
+  arm.positions.set("worker", { x: 0, y: 0 });
+  expect(tip()).toBeUndefined();
+});
+
+it("keeps vertical bypasses in distinct lanes inside the exported viewBox", () => {
+  const arm = demo().a;
+  const nodes = ["api", "worker", "cache", "db"];
+  arm.positions = new Map(nodes.map((key, i) => [key, { x: -80, y: i * 200 }]));
+  arm.topology = { ...arm.topology, edges: [
+    { from: "api", to: "cache" }, { from: "worker", to: "db" }, { from: "api", to: "db" },
+  ] };
+  const xml = new DOMParser().parseFromString(drawing(arm), "image/svg+xml");
+  const lanes = Array.from(xml.querySelectorAll("path"), path => Number(path.getAttribute("d")?.split(" ")[4]));
+  expect(new Set(lanes).size).toBe(3);
+  const minimum = Number(xml.documentElement.getAttribute("viewBox")?.split(" ")[0]);
+  expect(Math.min(...lanes)).toBeGreaterThan(minimum);
 });

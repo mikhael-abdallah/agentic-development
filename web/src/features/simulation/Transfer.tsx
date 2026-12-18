@@ -48,7 +48,8 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : "Could not open this experiment.";
 }
 
-function useTransfer() {
+function useTransfer(editing: boolean) {
+  const seen = useRef<string | undefined>(undefined);
   const modal = useRef<HTMLDialogElement>(null);
   const [revision, version] = useState("");
   const [note, say] = useState("");
@@ -66,16 +67,18 @@ function useTransfer() {
   }
 
   useEffect(() => {
+    if (editing) return;
     function read() {
+      seen.current = location.hash;
       try {
         const shared = fromLink();
         if (shared) start(shared);
       } catch (error) { start(); say(message(error)); }
     }
-    read();
+    if (seen.current !== location.hash) read();
     window.addEventListener("hashchange", read);
     return () => { window.removeEventListener("hashchange", read); };
-  }, []);
+  }, [editing]);
 
   async function inspect(input: string | File) {
     const ticket = ++pending.current;
@@ -123,10 +126,11 @@ function Archive({ state, pair }: Readonly<{ state: ReturnType<typeof useTransfe
   </>;
 }
 
-export function Transfer({ pair, fork, visible }: Readonly<{
-  pair: Pair; fork: (pair: Pair) => void; visible: boolean;
+export function Transfer({ pair, fork, visible: open, editing = false }: Readonly<{
+  pair: Pair; fork: (pair: Pair) => void; visible: boolean; editing?: boolean;
 }>) {
-  const state = useTransfer();
+  const state = useTransfer(editing);
+  const visible = open && !editing;
   const { modal, note, say, preview, revision } = state;
   const [url, show] = useState("");
   async function send(format: "link" | "json" | "a" | "b") {
