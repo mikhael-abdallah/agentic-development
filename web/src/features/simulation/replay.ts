@@ -1,3 +1,4 @@
+import type { Rates } from "./cost";
 import type { Design } from "@/lib/design";
 import type { Topology, Workload } from "@/lib/topology";
 import { ask, together } from "./client";
@@ -34,6 +35,7 @@ export interface Arm {
 }
 
 export interface Pair {
+  prices?: Rates;
   forked?: boolean;
   customTopology: boolean;
   a: Arm;
@@ -156,7 +158,7 @@ export function demo(incident: Incident = incidents[0]): Pair {
   };
 }
 
-function run(pair: Pair, arm: Arm, signal: AbortSignal, traceRequest?: number) {
+export function replayArm(pair: Pair, arm: Arm, signal: AbortSignal, options: { traceRequest?: number; drainMs?: number }) {
   const { start, end, workload } = pair;
   const { topology, target, policy } = arm;
   const id = pair.incident.id;
@@ -165,13 +167,13 @@ function run(pair: Pair, arm: Arm, signal: AbortSignal, traceRequest?: number) {
   if (id === "cascade") incident = "slow";
   return ask("/simulate", {
     method: "POST", signal, headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ topology, workload, experiment: { start: incident === "none" ? 0 : start, end: incident === "expiry" || incident === "none" ? 100 : end, incident, target, policy, traceRequest } }),
+    body: JSON.stringify({ topology, workload, experiment: { start: incident === "none" ? 0 : start, end: incident === "expiry" || incident === "none" ? 100 : end, incident, target, policy, ...options } }),
   }) as Promise<Report>;
 }
 
 export async function compare(pair: Pair, signal: AbortSignal, traceRequest?: number) {
   const [a, b] = await together(group =>
-    Promise.all([run(pair, pair.a, group, traceRequest), run(pair, pair.b, group, traceRequest)]), signal);
+    Promise.all([replayArm(pair, pair.a, group, { traceRequest }), replayArm(pair, pair.b, group, { traceRequest })]), signal);
   if (!Array.isArray(a.frames) || !Array.isArray(b.frames) || !a.frames.length || a.frames.some((frame, i) => frame.arrivals !== b.frames.at(i)?.arrivals)
     || a.frames.length !== b.frames.length) {
     throw new Error("The engine did not return matching arrival streams. Check the replay API.");

@@ -2,17 +2,7 @@ import { kindLabel } from "@/lib/describe";
 import { layoutOf, type Position } from "@/lib/design";
 import type { Arm } from "./replay";
 
-// A long edge on one row can disappear underneath the shorter edges
-// through an intermediate component. Give bypasses a separate lane.
-function crosses(a: Position, b: Position, points: Position[]) {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  return points.some(p => {
-    if (p === a || p === b) return false;
-    const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy);
-    return t > 0 && t < 1 && Math.abs(a.x + t * dx - p.x) < 94 && Math.abs(a.y + t * dy - p.y) < 40;
-  });
-}
+import { bypass, crosses } from "./routing";
 
 // Approach the destination along the final segment. Place the triangle
 // outside its 180 × 72 box so the node cannot paint over the arrow.
@@ -34,11 +24,8 @@ export function drawing(arm: Arm) {
   const root = document.createElementNS(ns, "svg");
   const positions = arm.positions ?? layoutOf(arm.topology);
   const points = Array.from(positions.values());
-  const xs = points.map(p => p.x);
-  const ys = points.map(p => p.y);
-  let x = Math.min(...xs) - 18;
-  const y = Math.min(...ys) - 18;
-  let lane = y;
+  const bounds = points.map(p => ({ x: p.x, y: p.y }));
+  let lane = 18;
   function add(tag: string, attrs: Record<string, string | number>) {
     const child = document.createElementNS(ns, tag);
     for (const [key, value] of Object.entries(attrs)) child.setAttribute(key, String(value));
@@ -49,15 +36,11 @@ export function drawing(arm: Arm) {
     const line = { stroke: "#9a854c", "stroke-width": 3 };
     let tip = arrow(b, b.x - a.x, b.y - a.y);
     if (crosses(a, b, points)) {
-      const left = Math.abs(b.x - a.x) < 180;
-      if (left) x -= 16;
-      else lane -= 16;
-      tip = left ? arrow(b, 1, 0) : arrow(b, 0, 1);
-      const bypass = left
-        ? ["H", x, "V", b.y + 36]
-        : ["V", lane, "H", b.x + 90];
-      const d = ["M", a.x + 90, a.y + 36, ...bypass, "L", b.x + 90, b.y + 36].join(" ");
-      add("path", { d, fill: "none", ...line });
+      lane += 16;
+      const route = bypass(a,b,points,lane);
+      bounds.push(...route.path);
+      tip = arrow(b,route.dx,route.dy);
+      add("path", { d: route.d, fill: "none", ...line });
     } else {
       add("line", { x1: a.x + 90, y1: a.y + 36, x2: b.x + 90, y2: b.y + 36, ...line });
     }
@@ -82,6 +65,10 @@ export function drawing(arm: Arm) {
     label.textContent = name;
     add("text", { ...text, y: at.y + 54, fill: "#efc16e", "font-size": 13 }).textContent = kindLabel(node.kind);
   }
-  root.setAttribute("viewBox", [x - 8, lane - 8, Math.max(...xs) - x + 206, Math.max(...ys) - lane + 98].join(" "));
+  const xs = bounds.map(p => p.x + 90);
+  const ys = bounds.map(p => p.y + 36);
+  const x = Math.min(...xs) - 108;
+  const y = Math.min(...ys) - 54;
+  root.setAttribute("viewBox", [x, y, Math.max(...xs) - x + 108, Math.max(...ys) - y + 54].join(" "));
   return new XMLSerializer().serializeToString(root);
 }

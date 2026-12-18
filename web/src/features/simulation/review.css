@@ -1,0 +1,3 @@
+.review .cap-history td:first-child { text-align:left; white-space:normal; overflow-wrap:anywhere; min-width:13rem }
+.review-actions { display:flex; flex-wrap:wrap; gap:.9rem; align-items:center; margin-top:.8rem }
+.review-actions a { color:var(--rp-gold) }

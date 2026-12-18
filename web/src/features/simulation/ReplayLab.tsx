@@ -4,9 +4,12 @@ import { Activity, memo, type ComponentType, type PropsWithChildren, useEffect, 
 import { layoutOf, type Design, whyNotRun } from "@/lib/design";
 import type { Topology, Workload } from "@/lib/topology";
 import { capture, choose, compare, demo, fromCanvas, incidents, steady, targets, type Arm, type Pair, type Policy } from "./replay";
+import { ArchitectureReview } from "./ArchitectureReview";
 import { CapacityPanel } from "./CapacityPanel";
 import { ReplicationLab } from "./ReplicationLab";
 import { ReplayCharts } from "./ReplayCharts";
+import { PriceContext, usePrices } from "./prices";
+import { exampleRates } from "./cost";
 import { Differences } from "./Differences";
 import { ShortenerChallenge } from "./ShortenerChallenge";
 import { invalid } from "./experiment";
@@ -151,6 +154,7 @@ function LoadControls({ pair, set, examples }: Readonly<Pick<FormProps, "pair" |
 }
 
 function useComparison() {
+  const prices = usePrices();
   const [pair, set] = useState<Pair>(() => demo());
   const [result, save] = useState<Awaited<ReturnType<typeof compare>>>();
   const [busy, running] = useState(false);
@@ -178,9 +182,10 @@ function useComparison() {
     running(false);
     save(undefined);
     fail("");
+    prices.change(next.prices ?? exampleRates);
     set(next);
   }
-  return { run, pair, set, result, busy, error, replace };
+  return { run, pair, set, result, busy, error, replace, prices };
 }
 
 function Mark() {
@@ -281,7 +286,7 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
     <header className="rp-top">
       <h1><Mark />System Design Simulator</h1>
       <div className="rp-switch" hidden={!!editing}>
-        <Transfer pair={pair} editing={!!editing} visible={open} fork={next => {
+        <Transfer pair={{ ...pair, prices: current.prices.rates }} editing={!!editing} visible={open} fork={next => {
           space.fork(next);
           pick("a");
           finish();
@@ -309,7 +314,10 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
         <Differences pair={pair} edit={Editor ? edit : undefined} examples={examples} />
         <CapacityPanel pair={pair} disabled={busy} issueFor={variant => capacityIssue(pair, variant)} accept={set} />
         <ReplicationLab pair={pair} />
-        <Output result={result} error={error} busy={busy} pair={pair} />
+        <ArchitectureReview pair={pair} rates={current.prices.rates} disabled={busy} accept={set} />
+        <PriceContext.Provider value={current.prices}>
+          <Output result={result} error={error} busy={busy} pair={pair} />
+        </PriceContext.Provider>
       </section>
     </div>}
   </>;
