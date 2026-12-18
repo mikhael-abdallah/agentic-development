@@ -1,0 +1,19 @@
+.wf { margin:1rem 0; border:1px solid var(--rp-line); border-radius:.75rem; padding:1rem; background:#17191e }
+.wf summary { cursor:pointer; color:var(--rp-gold); font-weight:560 }
+.wf p { margin:.7rem 0; line-height:1.55; color:#bcc2cd }
+.wf-controls { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem }
+.wf-controls button { padding:.6rem .84rem; background:#30343e; color:#fafaff }
+.wf-controls input[type=number] { width:8.5rem }
+.wf-lane { padding:.9rem 0; border-top:1px solid #363a41; overflow-wrap:anywhere }
+.wf-lane strong { display:block; margin-bottom:.65rem; font-weight:560 }
+.wf-span { display:grid; grid-template-columns:minmax(8rem,26%) minmax(5rem,1fr) 9rem; gap:.75rem; font-size:.8rem; padding:.35rem 0 }
+.wf-span span:last-child { text-align:right; color:#c0c6d0 }
+.wf-track { position:relative; align-self:stretch; background:#232730; border-radius:3px }
+.wf-track i { position:absolute; top:25%; height:50%; min-width:1px; border-radius:2px }
+.wf-track b { position:absolute; top:-.35rem; bottom:-.35rem; width:1px; background:#e5ecf7aa }
+.wf-winning { background:#efc16e }
+.wf-other { background:#88a9ce }
+@media(max-width:55rem) {
+  .wf-span { grid-template-columns:1fr auto }
+  .wf-track { grid-column:1/-1; grid-row:2; height:.9rem }
+}

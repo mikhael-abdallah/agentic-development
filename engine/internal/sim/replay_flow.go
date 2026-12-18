@@ -125,6 +125,7 @@ func (r *replay) enter(id string, a attempt, done func(bool)) {
 		r.result.Calls[id]++
 	}
 	if st.pool == 0 {
+		r.stage(a, id, "service")
 		r.later(r.cost(st, a), func() { r.forward(st, a, done) })
 		return
 	}
@@ -144,6 +145,7 @@ func (r *replay) enter(id string, a attempt, done func(bool)) {
 		done(false)
 	default:
 		r.observe(p, r.clock)
+		r.stage(a, id, "queue")
 		p.order++
 		job := waiter{p.order, func(dst *pool) { r.serve(st, dst, a, done) }}
 		if a.op.Kind == model.Read && len(st.slots) > 1 {
@@ -156,6 +158,7 @@ func (r *replay) enter(id string, a attempt, done func(bool)) {
 
 func (r *replay) serve(st *station, s *pool, a attempt, done func(bool)) {
 	r.observe(s, r.clock)
+	r.stage(a, st.id, "service")
 	s.active++
 	delay := r.cost(st, a)
 	if s.vulnerable && r.clock < r.end {
@@ -245,6 +248,7 @@ func (r *replay) forward(st *station, a attempt, done func(bool)) {
 	}
 	// Count one connection from dispatch through the downstream response,
 	// including time on the wire, queued work and targets without a pool.
+	r.stage(a, id, "network")
 	r.outstanding[id]++
 	r.later(st.hop[id], func() {
 		r.enter(id, a, func(ok bool) {
@@ -280,8 +284,14 @@ func (r *replay) lookup(st *station, a attempt, done func(bool)) (func(bool), bo
 	f := r.cold[key]
 	available := !expired || (f != nil && f.ready)
 	if available && draw(a.id^st.replayHash^mix(a.number)) < st.hitRatio {
+		r.cacheLabel(a, "cache hit")
 		done(true)
 		return done, true
+	}
+	r.cacheLabel(a, "cache miss")
+	if f != nil && f.pending > 0 && r.plan.Policy.Coalesce {
+		r.stage(a, st.id, "shared fill")
+		return r.refill(key, f, func(ok bool) { r.stage(a, "", ""); done(ok) })
 	}
 	return r.refill(key, f, done)
 }
