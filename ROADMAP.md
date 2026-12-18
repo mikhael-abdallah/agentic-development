@@ -1,4 +1,28 @@
-# Guardrails Roadmap
+# System Design Simulator roadmap
+
+[Try the demo](https://simulator.mikhaelabdallah.com.br/) or [reproduce a paired replay](README.md#try-one-change).
+The canvas, URL shortener and editable A/B replays are available today.
+
+## Product milestones
+
+1. **Portable experiments.** Share both variants, the workload, seed and
+   failure window. Preview before loading, fork safely and export JSON or SVG.
+2. **Capacity planning.** Account for pending requests at the horizon. Check
+   the replay against analytical queues and Little's law, then find a range
+   of sustainable loads across seeds. Confirm recommendations in paired runs.
+3. **Tracing.** Inspect a specific tail request, including queue waits,
+   parallel attempts and the critical path.
+4. **Cost and consistency.** Compare estimated costs under a configurable
+   price list. Model replication lag, session guarantees, partitions and failover.
+5. **Challenges.** Start with the shortener. Introduce booking only after the
+   engine can check reservation uniqueness and idempotency under retries.
+6. **Architecture review.** Let a reviewer change a copy and attach the
+   experiments that support or contradict each recommendation.
+
+Keep controlled benchmarks and documented model limitations alongside each
+new measurement. The engineering roadmap below tracks the safeguards.
+
+## Guardrails roadmap
 
 Phased plan for the quality gates that let AI-written code merge without human review. Each gate lands as a **required status check** on `main`.
 
@@ -187,7 +211,3 @@ requests, every one of them green before a human saw it.
 4. **The scenario's own claim.** The URL shortener's `goal` says raising the
    cache hit ratio unloads the database and that the bottleneck moves when it
    stops helping. That is a test, not a sentence in a JSON file.
-
-**Next**: more scenarios — rate limiter, notification fan-out, crawler, feed,
-booking. Each is content rather than engineering; the primitives they need are
-the ones the shortener already forced.
