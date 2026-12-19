@@ -20,7 +20,7 @@ type QueueStats struct {
 }
 
 type broker struct {
-	update  func()
+	update  func(*engine)
 	limits  model.QueueParams
 	active  int
 	pending []func()
@@ -34,7 +34,13 @@ func newBroker(n model.Node, next []string, hop map[string]time.Duration) (*stat
 	if len(next) > 1 {
 		return nil, fmt.Errorf("%w: queue %q needs one consumer pool", ErrFanOut, n.ID)
 	}
-	return &station{id: n.ID, next: next, hop: hop, broker: &broker{limits: *n.Queue}}, nil
+	b := &broker{limits: *n.Queue}
+	st := &station{id: n.ID, next: next, hop: hop, broker: b, pool: b.limits.InFlight, slots: make([]int, 1), busy: make([]time.Duration, 1)}
+	b.update = func(e *engine) {
+		e.accrue(st)
+		st.slots[0] = b.active
+	}
+	return st, nil
 }
 
 func (e *engine) queueStats() map[string]QueueStats {
@@ -75,9 +81,7 @@ func (b *broker) offer(e *engine, dispatch func(func(bool))) bool {
 }
 
 func (b *broker) observe(e *engine) {
-	if b.update != nil {
-		b.update()
-	}
+	b.update(e)
 	if e.clock < e.horizon {
 		b.stats.Waiting = len(b.pending)
 		b.stats.InFlight = b.active
@@ -148,7 +152,7 @@ func (r *replay) trackBroker(id string, b *broker) {
 	s := &pool{capacity: b.limits.InFlight}
 	r.pools[id] = []*pool{s}
 	r.ordered = append(r.ordered, s)
-	b.update = func() {
+	b.update = func(_ *engine) {
 		r.observe(s, r.clock)
 		s.active = b.active
 		s.buffered = len(b.pending)

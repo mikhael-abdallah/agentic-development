@@ -110,3 +110,18 @@ func TestBacklogGrowthWithoutRejections(t *testing.T) {
 		t.Fatalf("hidden backlog: mean %.1f, growth %.1f, failures %d", report.Total.Queue, growth, report.Total.Failed)
 	}
 }
+
+func TestDeliverySlotBottleneck(t *testing.T) {
+	t.Parallel()
+	s := webhooks(t)
+	s.Workload.RateRPS = 120
+	s.Topology.Nodes[2].Queue.InFlight = 1
+	s.Topology.Nodes[3].Service.Instances = 4
+	res, err := sim.Run(s.Topology, s.Workload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Bottleneck != "jobs" || res.Nodes["jobs"].Utilization < 0.95 || res.Nodes["consumer"].Utilization > 0.26 {
+		t.Fatalf("incorrect delivery bottleneck: %+v", res.Nodes)
+	}
+}

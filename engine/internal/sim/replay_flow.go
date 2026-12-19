@@ -84,6 +84,7 @@ func (r *replay) setup(t model.Topology) {
 		}
 		if st.broker != nil {
 			r.trackBroker(id, st.broker)
+			continue
 		}
 		if st.pool == 0 {
 			continue
