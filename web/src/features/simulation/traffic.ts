@@ -18,7 +18,7 @@ export const lessons = catalog<Change, { question: string; a: string; b: string;
     a: "4 workers → 1 database",
     b: "4 workers → cache → 1 database",
     why: "The cache answers 82% of reads in 0.8 ms. Writes still reach the database. Compare database calls to see how much work disappears.",
-    cost: "A warm cache helps a read-heavy catalog. Try more writes in Compare A/B before taking on invalidation and stale reads.",
+    cost: "A warm cache helps a read-heavy catalog. Try 200 req/s in Compare A/B. Weigh the drop in database calls against cache costs and the risk of stale reads.",
   },
   "API workers": {
     question: "Will more workers clear the queue?",

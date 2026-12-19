@@ -78,7 +78,7 @@ export function TrafficLab() {
         play?.(trafficPair(change, row.rate));
         router.push("/");
       }}>Run {row.rate} req/s in Compare A/B →</button>
-      <small>{play ? "Replaces the current Study only. Try an intermediate rate or another seed." : "Finish editing in Compare A/B to run this study."}</small>
+      <small>{play ? "Replaces the current Study only. Open “Compare monthly costs” in the results to edit prices for each component type." : "Finish editing in Compare A/B to run this study."}</small>
     </div>
     <div className="learn-body">
       <h3>Where does the work go?</h3><p>{lesson.why}</p>
