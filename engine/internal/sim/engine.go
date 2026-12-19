@@ -43,7 +43,8 @@ const arrivalStream = "\x00arrivals"
 
 // request is one unit of work moving through the design.
 type request struct {
-	arrived time.Duration
+	delivery func(bool)
+	arrived  time.Duration
 	// op is drawn here and not yet read by anything: a pool of servers treats
 	// every operation alike. Caches and read replicas are the components that
 	// will ask, and drawing it at arrival rather than at the component that
@@ -247,15 +248,16 @@ func (e *engine) operation(draw float64) model.Operation {
 // it, into the queue, or nowhere at all if the queue is full.
 func (e *engine) admit(id string, req *request) {
 	st := e.stations[id]
+	if st.broker != nil {
+		e.publish(st, req)
+		return
+	}
 	if server := st.seat(req); server >= 0 {
 		e.startService(st, server, req)
 		return
 	}
 	if st.capacity > 0 && len(st.waiting) >= st.capacity {
-		if req.arrived >= e.measureFrom {
-			e.result.Dropped++
-			st.dropped++
-		}
+		e.reject(st, req)
 		return
 	}
 	st.waiting = append(st.waiting, req)
@@ -411,6 +413,10 @@ func (e *engine) answered(st *station, req *request) bool {
 }
 
 func (e *engine) complete(req *request) {
+	if req.delivery != nil {
+		req.delivery(true)
+		return
+	}
 	if req.arrived < e.measureFrom {
 		return
 	}
@@ -430,6 +436,7 @@ func (e *engine) summarise() Result {
 	if window > 0 {
 		res.Throughput = float64(res.Completed) / window.Seconds()
 	}
+	res.Queues = e.queueStats()
 	res.Nodes = e.nodeStats(window)
 	res.Bottleneck = bottleneck(res.Nodes)
 	res.Latency = latencyOf(e.latencies)

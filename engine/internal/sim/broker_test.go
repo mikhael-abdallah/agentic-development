@@ -1,0 +1,74 @@
+package sim_test
+
+import (
+	"testing"
+
+	"github.com/mikhael-abdallah/agentic-development/engine/internal/model"
+	"github.com/mikhael-abdallah/agentic-development/engine/internal/sim"
+)
+
+func webhooks(t *testing.T) model.Scenario {
+	t.Helper()
+	for _, s := range model.Scenarios() {
+		if s.ID == "webhooks" {
+			return s
+		}
+	}
+	t.Fatal("missing webhook queue")
+	return model.Scenario{}
+}
+
+func TestMessageQueue(t *testing.T) {
+	t.Parallel()
+	s := webhooks(t)
+	s.Workload.RateRPS = 120
+	result, err := sim.Run(s.Topology, s.Workload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := result.Queues["jobs"]
+	if q.Accepted != result.Completed || q.Rejected != result.Dropped || q.Peak != 100 || q.Rejected == 0 || q.InFlight != 2 || q.Processed+q.Waiting+q.InFlight != q.Accepted {
+		t.Fatalf("publisher and consumer counters disagree: %+v", q)
+	}
+	p := sim.Plan{Incident: "none", End: 100, Policy: sim.Policy{Shards: 1}}
+	replay := replayOf(t, s.Topology, s.Workload, p)
+	q = replay.Queues["jobs"]
+	if q.Accepted != replay.Total.Completed || q.Rejected != replay.Total.Failed || q.Peak != 100 || q.Processed+q.Waiting+q.InFlight != q.Accepted {
+		t.Fatalf("replay counters disagree: %+v", q)
+	}
+}
+
+func TestWorkerRejectionIsNotProducerFailure(t *testing.T) {
+	t.Parallel()
+	s := webhooks(t)
+	s.Workload.RateRPS = 120
+	s.Topology.Nodes[2].Queue.InFlight = 64
+	s.Topology.Nodes[3].Service.QueueCapacity = 1
+	result, err := sim.Run(s.Topology, s.Workload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := result.Queues["jobs"]
+	if result.Dropped != 0 || q.Failed == 0 || q.Processed+q.Failed+q.InFlight != q.Accepted {
+		t.Fatalf("worker failure: %+v", q)
+	}
+}
+
+func TestQueueValidation(t *testing.T) {
+	t.Parallel()
+	s := webhooks(t)
+	s.Workload.RateRPS = 120
+	top := s.Topology
+	for _, limits := range []model.QueueParams{{Capacity: 1}, {InFlight: 1}} {
+		top.Nodes[2].Queue = &limits
+		if top.Validate() == nil {
+			t.Fatal("invalid limits accepted")
+		}
+	}
+	top.Nodes[2].Queue = &model.QueueParams{Capacity: 2, InFlight: 1}
+	top.Nodes = top.Nodes[:3]
+	top.Edges = top.Edges[:2]
+	if _, err := sim.Run(top, s.Workload); err == nil {
+		t.Fatal("missing consumer")
+	}
+}

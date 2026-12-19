@@ -5,6 +5,7 @@ import { Api } from "@/features/inspector/Api";
 import { Schema } from "@/features/inspector/Schema";
 import {
   CACHE_FIELDS,
+  QUEUE_FIELDS,
   DATABASE_FIELDS,
   LOAD_BALANCER_FIELDS,
   SCAN_FIELDS,
@@ -246,6 +247,8 @@ function Params({ node, operations, onChange }: ParamsProps) {
           }}
         />
       );
+    case "queue":
+      return node.queue && <Numbers subject={node.queue} fields={QUEUE_FIELDS} onChange={queue => { onChange({ ...node, queue }); }} />;
     case "cache":
       return node.cache === undefined ? null : (
         <Cache

@@ -20,6 +20,7 @@ const (
 	KindClient       NodeKind = "client"
 	KindLoadBalancer NodeKind = "loadBalancer"
 	KindService      NodeKind = "service"
+	KindQueue        NodeKind = "queue"
 	KindCache        NodeKind = "cache"
 	KindDatabase     NodeKind = "database"
 )
@@ -31,6 +32,7 @@ func Kinds() []NodeKind {
 		KindClient,
 		KindLoadBalancer,
 		KindService,
+		KindQueue,
 		KindCache,
 		KindDatabase,
 	}
@@ -60,7 +62,9 @@ func (k NodeKind) Calls() []NodeKind {
 	case KindLoadBalancer:
 		return []NodeKind{KindLoadBalancer, KindService}
 	case KindService:
-		return []NodeKind{KindLoadBalancer, KindService, KindCache, KindDatabase}
+		return []NodeKind{KindLoadBalancer, KindService, KindQueue, KindCache, KindDatabase}
+	case KindQueue:
+		return []NodeKind{KindService}
 	case KindCache:
 		return []NodeKind{KindCache, KindDatabase}
 	case KindDatabase:
@@ -79,7 +83,7 @@ func (k NodeKind) MayCall(other NodeKind) bool {
 // Valid reports whether k is a kind this package knows.
 func (k NodeKind) Valid() bool {
 	switch k {
-	case KindClient, KindLoadBalancer, KindService, KindCache, KindDatabase:
+	case KindClient, KindLoadBalancer, KindService, KindQueue, KindCache, KindDatabase:
 		return true
 	default:
 		return false

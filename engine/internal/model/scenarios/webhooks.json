@@ -1,0 +1,20 @@
+{
+  "id": "webhooks",
+  "title": "Webhook queue",
+  "description": "A producer acknowledges each webhook as soon as the FIFO accepts it. The consumer runs in the background. A full buffer rejects new messages.",
+  "goal": "Raise traffic from 70 to 120 requests per second. Two workers average 20 ms per message. Raise both max in flight and worker instances to four and check the backlog again.",
+  "topology": {
+    "nodes": [
+      {"id":"client","kind":"client"},
+      {"id":"producer","kind":"service","label":"Producer","service":{"instances":1,"meanServiceMs":1,"queueCapacity":32}},
+      {"id":"jobs","kind":"queue","label":"Webhook queue","queue":{"capacity":100,"maxInFlight":2}},
+      {"id":"consumer","kind":"service","label":"Consumer","service":{"instances":2,"meanServiceMs":20,"queueCapacity":32}}
+    ],
+    "edges": [
+      {"from":"client","to":"producer"},
+      {"from":"producer","to":"jobs","perCallMs":1},
+      {"from":"jobs","to":"consumer"}
+    ]
+  },
+  "workload":{"rateRps":70,"operations":[{"name":"publish","kind":"write","share":1}],"durationMs":20000,"seed":42,"warmupFraction":0}
+}

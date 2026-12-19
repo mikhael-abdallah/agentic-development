@@ -1,7 +1,7 @@
 import type { Rates } from "./cost";
 import type { Design } from "@/lib/design";
 import type { Topology, Workload } from "@/lib/topology";
-import { ask, together } from "./client";
+import { ask, together, type Queues } from "./client";
 
 export const steady = { id: "none", title: "Steady traffic", hint: "Compare routing and request policies without a fault." } as const;
 
@@ -74,6 +74,7 @@ export interface Trace {
 }
 
 export interface Report {
+  queues?: Queues;
   trace?: Trace;
   p99Request?: number;
   total: Frame;

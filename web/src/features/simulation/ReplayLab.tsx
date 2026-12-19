@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { QueueResults } from "./Results";
 import { StudyContext } from "./StudyContext";
 import { Activity, memo, type ComponentType, type PropsWithChildren, useEffect, useRef, useState } from "react";
 import { layoutOf, type Design, whyNotRun } from "@/lib/design";
@@ -390,6 +391,7 @@ function Output({ result, error, busy, pair }: Readonly<Pick<ReturnType<typeof u
           </div>
           {result && <p>{result.a.total.arrivals.toLocaleString("en-US")} arrivals per design · Seed {result.pair.workload.seed}</p>}
         </div>
+        {result && <><QueueResults side="A" queues={result.a.queues} /><QueueResults side="B" queues={result.b.queues} /></>}
         {error && <p role="alert">{error}</p>}
         {busy && <p role="status">Replaying the shared workload…</p>}
         {result && result.pair !== pair && !busy && <p className="rp-changed" role="status">Showing the previous run. Run the comparison to apply changes.</p>}

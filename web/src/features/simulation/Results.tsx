@@ -90,6 +90,7 @@ export function Results({ result, spread }: ResultsProps) {
           ["Dropped", result.dropped.toLocaleString("en"), result.dropped > 0],
         ]}
       />
+      <QueueResults queues={result.queues} />
       <h3 className="results__heading">Latency</h3>
       <Figures
         className="results__latency"
@@ -124,4 +125,18 @@ export function Results({ result, spread }: ResultsProps) {
       </p>
     </div>
   );
+}
+
+export function QueueResults({ queues, side = "" }: Readonly<{ queues: import("./client").Queues | undefined; side?: string }>) {
+  if (!queues) return null;
+  return <section aria-label={"Message delivery " + side}>
+    <h3>Message delivery {side}</h3>
+    <p>Client latency ends at acceptance. Counts include warmup and stop at the horizon. Delivery is attempted once. Broker fees are excluded.</p>
+    {Object.entries(queues).map(([id, q]) => <div key={id}>
+      <strong>{id}</strong>
+      <p>Accepted {q.accepted} · Rejected {q.rejected}</p>
+      <p>Processed {q.processed} · Failed {q.failed}</p>
+      <p>Waiting {q.waiting} · In flight {q.inFlight} · Peak waiting {q.peak}</p>
+    </div>)}
+  </section>;
 }

@@ -1076,3 +1076,9 @@ body {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.palette__item--queue,
+.component--queue,
+[data-kind="queue"] {
+  --kind: #087f80;
+}

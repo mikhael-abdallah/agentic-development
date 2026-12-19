@@ -49,6 +49,7 @@ const nodes = [
   shape({ ...base, kind: choice("service"), service: shape({
     instances: count, meanServiceMs: serviceTime, queueCapacity: natural, endpoints: optional(list(endpoint)),
   }) }),
+  shape({ ...base, kind: choice("queue"), queue: shape({ capacity: count, maxInFlight: count }) }),
   shape({ ...base, kind: choice("cache"), cache: shape({
     hitRatio: ratio, hitLatencyMs: duration, writePolicy: choice(...WRITE_POLICIES),
   }) }),

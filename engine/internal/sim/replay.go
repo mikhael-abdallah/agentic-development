@@ -47,19 +47,20 @@ type Frame struct {
 }
 
 type Report struct {
-	P99Request uint64         `json:"p99Request,omitempty"`
-	Trace      *Trace         `json:"trace,omitempty"`
-	Cohort     *Cohort        `json:"cohort,omitempty"`
-	Frames     []Frame        `json:"frames"`
-	Total      Frame          `json:"total"`
-	Attempts   int            `json:"attempts"`
-	Hedges     int            `json:"hedges"`
-	Retries    int            `json:"retries"`
-	Blocked    int            `json:"blocked"`
-	Shed       int            `json:"shed"`
-	Misses     int            `json:"misses"`
-	Joined     int            `json:"joined"`
-	Calls      map[string]int `json:"calls"`
+	Queues     map[string]QueueStats `json:"queues,omitempty"`
+	P99Request uint64                `json:"p99Request,omitempty"`
+	Trace      *Trace                `json:"trace,omitempty"`
+	Cohort     *Cohort               `json:"cohort,omitempty"`
+	Frames     []Frame               `json:"frames"`
+	Total      Frame                 `json:"total"`
+	Attempts   int                   `json:"attempts"`
+	Hedges     int                   `json:"hedges"`
+	Retries    int                   `json:"retries"`
+	Blocked    int                   `json:"blocked"`
+	Shed       int                   `json:"shed"`
+	Misses     int                   `json:"misses"`
+	Joined     int                   `json:"joined"`
+	Calls      map[string]int        `json:"calls"`
 }
 
 type replay struct {
@@ -208,6 +209,7 @@ func (r *replay) runReplay() (Report, error) {
 		}
 		r.result.Total.Util = max(r.result.Total.Util, 100*sum/float64(r.horizon-r.measureFrom))
 	}
+	r.result.Queues = r.queueStats()
 	r.aggregate()
 	r.finishCohort()
 	r.selectTail()

@@ -124,6 +124,10 @@ func (r *replay) enter(id string, a attempt, done func(bool)) {
 	if r.measuring() {
 		r.result.Calls[id]++
 	}
+	if st.broker != nil {
+		r.publishMessage(st, a, done)
+		return
+	}
 	if st.pool == 0 {
 		r.stage(a, id, "service")
 		r.later(r.cost(st, a), func() { r.forward(st, a, done) })
