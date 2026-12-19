@@ -28,7 +28,7 @@ export function monthly(arm: Arm, book: Rates) {
     sum + (n.database ? (1 + n.database.replicas) * arm.policy.shards : 0), 0);
   const caches = nodes.filter(n => n.kind === "cache").length;
   const balancers = nodes.filter(n => n.kind === "loadBalancer").length;
-  const compute = book.hours * (workers * book.service + databases * book.database
+  const compute = book.hours * (workers * book.service + databases * book.database * (arm.largeDatabase ? 2 : 1)
     + caches * book.cache + balancers * book.balancer);
   const storage = databases * book.gbStored * book.storage;
   const traffic = book.volume * book.requests + book.outbound * book.transfer;

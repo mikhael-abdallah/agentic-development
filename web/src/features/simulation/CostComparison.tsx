@@ -15,6 +15,7 @@ function column(arm: Pair["a"], report: Report, rates: Rates) {
   return [
     ["Service instances", digits.format(c.workers)],
     ["DB primaries + replicas", digits.format(c.databases)],
+    ["Hourly rate per DB", money.format(rates.database * (arm.largeDatabase ? 2 : 1))],
     ["Balancers / caches", String(c.balancers) + " / " + String(c.caches)],
     ["Compute", money.format(c.compute)],
     ["Storage", money.format(c.storage)],
