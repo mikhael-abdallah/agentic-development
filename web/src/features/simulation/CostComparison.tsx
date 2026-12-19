@@ -47,7 +47,7 @@ function column(arm: Pair["a"], report: Report, rates: Rates, showQueues: boolea
 
 
 function Breakdown({ inputs, rates }: Readonly<{ inputs: Comparison; rates: Rates }>) {
-  const hasQueues = !!(inputs.a.queues || inputs.b.queues);
+  const hasQueues = !!(inputs.a.queues ?? inputs.b.queues);
   const a = column(inputs.pair.a, inputs.a, rates, hasQueues);
   const b = new Map<string, string>(column(inputs.pair.b, inputs.b, rates, hasQueues));
   return <table>
@@ -80,9 +80,9 @@ export function CostComparison(inputs: Readonly<Comparison>) {
     {note?.saved === rates && <p role="status">{note.text}</p>}
     {valid ? <Breakdown inputs={inputs} rates={rates} /> :
       <p role="alert">Enter 1–744 hours and nonnegative amounts up to one trillion.</p>}
-    {(inputs.a.queues || inputs.b.queues) && <p>SQS FIFO projects the replay mix, including warmup, onto monthly client demand. Each accepted message costs one send,
+    {(inputs.a.queues ?? inputs.b.queues) && <p>SQS FIFO projects the replay mix, including warmup, onto monthly client demand. Each accepted message costs one send,
       each delivery one receive and each success one delete. Rejected publishes stop before SQS. Assumes up to 64 KB,
-      no batching, empty polls, redelivery or KMS charges. M = million operations.</p>}
+      no batching, empty polls, redelivery or KMS charges. M = million operations. A backlog can defer charges beyond the replay. Check rejections and waiting messages before choosing a cheaper design.</p>}
     <p>Counts one primary plus read replicas per shard. Storage is per physical database instance.
       Success uses completed and failed outcomes, excluding unfinished work. Cost per million successes
       assumes this fraction persists across the entered demand. Zero volume or no successes gives no estimate.</p>

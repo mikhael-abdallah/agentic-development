@@ -15,7 +15,7 @@ function description(rates: Rates) {
   const defaults = new Map(Object.entries(exampleRates));
   const prices = new Set(["service", "balancer", "cache", "transfer", "requests"]);
   const custom = Object.entries(rates).some(([k, v]) => prices.has(k) && defaults.get(k) !== v);
-  return custom ? "Custom rates in use." : "AWS On-Demand rates."
+  return custom ? "Custom rates in use." : "AWS On-Demand rates.";
 }
 
 export function RdsReference({ rates }: Readonly<{ rates: Rates }>) {
