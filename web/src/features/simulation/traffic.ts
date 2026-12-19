@@ -74,7 +74,7 @@ export const lessons = catalog<Change, { question: string; a: string; b: string;
   },
 });
 
-function topology(workers: number, cache: boolean): Topology {
+function topology(workers: number, cache: boolean, poolSize = 3): Topology {
   const nodes: Topology["nodes"] = [
     { id: "client", kind: "client" },
     { id: "lb", kind: "loadBalancer", loadBalancer: { algorithm: "roundRobin", overheadMs: 0.4 } },
@@ -82,7 +82,7 @@ function topology(workers: number, cache: boolean): Topology {
   ];
   if (cache) nodes.push({ id: "cache", kind: "cache",
     cache: { hitLatencyMs: 0.8, hitRatio: 0.82, writePolicy: "writeThrough" } });
-  nodes.push({ id: "db", kind: "database", database: { poolSize: 3, meanReadMs: 16, meanWriteMs: 26, replicas: 0 } });
+  nodes.push({ id: "db", kind: "database", database: { poolSize, meanReadMs: 16, meanWriteMs: 26, replicas: 0 } });
   const edges = [{ from: "client", to: "lb" }, { from: "lb", to: "api" }];
   if (cache) edges.push({ from: "api", to: "cache" });
   edges.push({ from: cache ? "cache" : "api", to: "db" });
@@ -119,13 +119,7 @@ function build(setup: Setup): Topology {
     case "cached": return topology(4, true);
     case "single": return topology(1, true);
     case "six": case "standard": case "sharded": return topology(4, false);
-    case "large": {
-      const design = topology(4, false);
-      for (const node of design.nodes) {
-        if (node.database) node.database.poolSize *= rds.large.cpu / rds.standard.cpu;
-      }
-      return design;
-    }
+    case "large": return topology(4, false, 3 * rds.large.cpu / rds.standard.cpu);
     case "mono3": case "mono4": case "split2": case "split3": return services(setup);
   }
 }
