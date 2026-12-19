@@ -11,6 +11,8 @@ import { readExperiment, writeExperiment } from "./experiment";
 import { learnMetadata } from "./learnMetadata";
 import { changes, samples, trafficPair } from "./traffic";
 import { StudyContext } from "./StudyContext";
+import { PriceContext } from "./prices";
+import { exampleRates } from "./cost";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), pathname: "/" }));
 vi.mock("next/navigation", () => ({
@@ -148,4 +150,43 @@ it.each(changes)("opens every %s load as an editable steady comparison", change 
     expect(pair.b.topology.nodes.find(n => n.service)?.service?.instances).toBe(4);
     expect(readExperiment(writeExperiment(pair, "test")).pair.workload).toEqual(pair.workload);
   }
+});
+
+it("weighs monthly cost against the selected steady goal and warns about unfinished work", () => {
+  render(<Learn />);
+  expect(screen.getByText("$284.65/mo")).toBeDefined();
+  expect(screen.getByText("$463.85/mo")).toBeDefined();
+  expect(screen.getByText(/39 ms lower at \$179.20 more per month. Only B meets/)).toBeDefined();
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "150" } });
+  expect(screen.getByText(/Keep A to save money/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: /^500 req/ }));
+  expect(screen.getByText(/Neither meets/)).toBeDefined();
+  expect(screen.getByText(/Over 1%/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Compare Cache" }));
+  expect(screen.getByText(/\$43.80 more per month/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Compare API workers" }));
+  expect(screen.getByText(/\$87.60 more per month/)).toBeDefined();
+});
+
+it("uses Study rates and keeps latency visible during a price edit", () => {
+  const panel = (service: number) => <PriceContext.Provider value={{
+    rates: { ...exampleRates, service, hours: 100 }, change: vi.fn(),
+  }}><Learn /></PriceContext.Provider>;
+  const { rerender } = render(panel(0.2));
+  fireEvent.click(screen.getByRole("button", { name: "Compare API workers" }));
+  expect(screen.getByText(/\$60.00 more per month/)).toBeDefined();
+  rerender(panel(0));
+  expect(screen.getByText(/same monthly cost/)).toBeDefined();
+  rerender(panel(NaN));
+  expect(screen.getByRole("alert").textContent).toContain("Fix the prices");
+  expect(screen.getByText(/p99 · A 157.1 ms/)).toBeDefined();
+  expect(screen.queryByText(/NaN/)).toBeNull();
+});
+
+it("shows the downside of hedging even when the provisioned monthly price is unchanged", () => {
+  render(<Lesson topic="hedged-reads" />);
+  expect(screen.getByText(/lower at the same monthly cost/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "600 req/s" }));
+  expect(screen.getByText(/higher at the same monthly cost/)).toBeDefined();
+  expect(screen.getByText(/1364 more requests/)).toBeDefined();
 });
