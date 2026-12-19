@@ -1,12 +1,13 @@
 import { createContext, useState } from "react";
-import { exampleRates, type Rates } from "./cost";
+import { exampleRates, type Rates, units } from "./cost";
 
 const storage = "simulator.default-prices.v1";
-const expected = new Set(Object.keys(exampleRates));
+const expected = new Set(Object.keys(units));
 
 export function validRates(value: unknown): value is Rates {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const entries = Object.entries(value);
+  if ("tiered" in value && typeof value.tiered !== "boolean") return false;
+  const entries = Object.entries(value).filter(([key]) => key !== "tiered");
   if (entries.length !== expected.size) return false;
   return entries.every(([key, v]) => expected.has(key) && amount(key, v));
 }

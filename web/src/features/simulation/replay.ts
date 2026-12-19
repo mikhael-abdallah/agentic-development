@@ -74,6 +74,7 @@ export interface Trace {
 }
 
 export interface Report {
+  queueArrivals?: number;
   queues?: Queues;
   trace?: Trace;
   p99Request?: number;

@@ -131,7 +131,7 @@ export function QueueResults({ queues, side = "", bottleneck }: Readonly<{ queue
   if (!queues) return null;
   return <section aria-label={"Message delivery " + side}>
     <h3 className="results__heading">Message delivery {side}</h3>
-    <p className="field__hint">On queued paths, client latency ends at acceptance. Counts include warmup and stop at the horizon. Delivery is attempted once. Broker fees are excluded.</p>
+    <p className="field__hint">On queued paths, client latency ends at acceptance. Counts include warmup and stop at the horizon. Delivery is attempted once. Compare A/B estimates SQS FIFO fees under Compare monthly costs.</p>
     {Object.entries(queues).map(([id, q]) => <div key={id}>
       <strong>{id}</strong>
       {bottleneck === id && <p>Delivery slots are the bottleneck. Check worker capacity before raising max in flight.</p>}

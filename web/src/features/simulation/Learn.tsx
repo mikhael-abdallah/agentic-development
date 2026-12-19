@@ -36,6 +36,7 @@ function Path() {
     <div className="learn-step" aria-live="polite">
       <h3>{kindLabel(kind)}</h3>
       <p>{step.purpose}</p>
+      <p><strong>AWS · us-east-1</strong> {step.price}</p>
       <p><strong>Try it.</strong> {step.control}</p>
       <Link href={indexURL + step.study + "/"}>{studies(step.study).category} case study →</Link>
     </div>

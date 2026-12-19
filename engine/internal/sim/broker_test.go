@@ -125,3 +125,15 @@ func TestDeliverySlotBottleneck(t *testing.T) {
 		t.Fatalf("incorrect delivery bottleneck: %+v", res.Nodes)
 	}
 }
+
+func TestQueueBillingIncludesWarmup(t *testing.T) {
+	t.Parallel()
+	s := webhooks(t)
+	s.Workload.WarmupFraction = 0.5
+	p := sim.Plan{Incident: "none", End: 100, Policy: sim.Policy{Shards: 1}}
+	report := replayOf(t, s.Topology, s.Workload, p)
+	q := report.Queues["jobs"]
+	if report.QueueArrivals <= report.Total.Arrivals || report.QueueArrivals != q.Accepted+q.Rejected {
+		t.Fatalf("queue sample: %d offered, %+v", report.QueueArrivals, q)
+	}
+}

@@ -47,6 +47,9 @@ type Frame struct {
 }
 
 type Report struct {
+	// QueueArrivals includes warmup, matching the window of Queues.
+	QueueArrivals int `json:"queueArrivals,omitempty"`
+
 	Queues     map[string]QueueStats `json:"queues,omitempty"`
 	P99Request uint64                `json:"p99Request,omitempty"`
 	Trace      *Trace                `json:"trace,omitempty"`
@@ -244,6 +247,7 @@ func (r *replay) arrivals() {
 	}
 	r.later(gap, func() {
 		r.sequence++
+		r.result.QueueArrivals++
 		key := requestID(r.sequence, r.rng.seed)
 		req := &root{ordinal: r.sequence, at: r.clock, op: r.operation(rng.Float64()), id: key}
 		r.arrivals()

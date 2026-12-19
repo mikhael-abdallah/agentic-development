@@ -161,8 +161,8 @@ it.each(changes)("opens every %s load as an editable steady comparison", change 
 it("weighs monthly cost against the selected steady goal and warns about unfinished work", () => {
   render(<Learn />);
   fireEvent.click(screen.getByRole("button", { name: "Compare Sharding" }));
-  expect(screen.getByText("$313.42/mo")).toBeDefined();
-  expect(screen.getByText("$550.16/mo")).toBeDefined();
+  expect(screen.getByText("$298.30/mo")).toBeDefined();
+  expect(screen.getByText("$535.04/mo")).toBeDefined();
   expect(screen.getByText(/39 ms lower at \$236.74 more per month. Only B meets/)).toBeDefined();
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "150" } });
   expect(screen.getByText(/Keep A to save money/)).toBeDefined();
@@ -170,9 +170,9 @@ it("weighs monthly cost against the selected steady goal and warns about unfinis
   expect(screen.getByText(/Neither meets/)).toBeDefined();
   expect(screen.getByText(/Over 1%/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Compare Cache" }));
-  expect(screen.getByText(/\$43.80 more per month/)).toBeDefined();
+  expect(screen.getByText(/\$18.68 more per month/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Compare API workers" }));
-  expect(screen.getByText(/\$87.60 more per month/)).toBeDefined();
+  expect(screen.getByText(/\$108.12 more per month/)).toBeDefined();
 });
 
 it("uses Study rates and keeps latency visible during a price edit", () => {
@@ -214,9 +214,9 @@ it("charges large DB compute separately from storage and shows when sharding hel
   expect(large.a.topology.nodes.find(n => n.database)?.database).toMatchObject({
     poolSize: 6, meanReadMs: 16, meanWriteMs: 26,
   });
-  expect(screen.getByText("$429.49/mo")).toBeDefined();
+  expect(screen.getByText("$414.37/mo")).toBeDefined();
   expect(screen.getByText(/\$120.67 more per month/)).toBeDefined();
-  expect(screen.getByText(/DB rates and hardware based on AWS/)).toBeDefined();
+  expect(screen.getByText(/AWS On-Demand rates/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Compare 6 shards" }));
   fireEvent.click(screen.getByRole("button", { name: /^400 req/ }));
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "250" } });
