@@ -9,6 +9,8 @@ import { demo, steady } from "./replay";
 import { reference } from "./reference";
 import { readExperiment, writeExperiment } from "./experiment";
 import { learnMetadata } from "./learnMetadata";
+import { changes, samples, trafficPair } from "./traffic";
+import { StudyContext } from "./StudyContext";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), pathname: "/" }));
 vi.mock("next/navigation", () => ({
@@ -112,4 +114,38 @@ it("keeps a pending variant edit when history takes the reader back to Learn", (
   router.pathname = "/";
   rerender(<ReplayLab {...props} />);
   expect(screen.getByDisplayValue("unsaved")).toBeDefined();
+});
+
+it("changes the first qualifying load with the latency goal and selected design", () => {
+  render(<Learn />);
+  const first = () => screen.getByText(/first tested load/).textContent;
+  expect(first()).toContain("150 req/s");
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "150" } });
+  expect(first()).toContain("200 req/s");
+  fireEvent.click(screen.getByRole("button", { name: "Compare API workers" }));
+  expect(first()).toContain("150 req/s");
+  fireEvent.click(screen.getByRole("button", { name: /^200 / }));
+  expect(screen.getByRole("table", { name: "Results at 200 req/s" }).textContent).toContain("561");
+  expect(screen.getByRole("button", { name: /Run 200/ }).hasAttribute("disabled")).toBe(true);
+});
+
+it.each(changes)("opens every %s load as an editable steady comparison", change => {
+  const play = vi.fn();
+  render(<StudyContext.Provider value={play}><Learn /></StudyContext.Provider>);
+  fireEvent.click(screen.getByRole("button", { name: "Compare " + change }));
+  for (const { rate } of samples) {
+    fireEvent.click(screen.getByRole("button", { name: name => name.startsWith(String(rate) + " req/s") }));
+    fireEvent.click(screen.getByRole("button", { name: /in Compare A\/B/ }));
+    const pair = trafficPair(change, rate);
+    expect(play).toHaveBeenLastCalledWith(pair);
+    expect(pair.workload.rateRps).toBe(rate);
+    expect(pair.incident).toEqual(steady);
+    expect(pair.a.policy.shards).toBe(1);
+    expect(pair.b.policy.shards).toBe(change === "Sharding" ? 3 : 1);
+    expect(pair.a.topology.nodes.some(n => n.cache)).toBe(change === "API workers");
+    expect(pair.b.topology.nodes.some(n => n.cache)).toBe(change !== "Sharding");
+    expect(pair.a.topology.nodes.find(n => n.service)?.service?.instances).toBe(change === "API workers" ? 1 : 4);
+    expect(pair.b.topology.nodes.find(n => n.service)?.service?.instances).toBe(4);
+    expect(readExperiment(writeExperiment(pair, "test")).pair.workload).toEqual(pair.workload);
+  }
 });

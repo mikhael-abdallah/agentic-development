@@ -6,6 +6,7 @@ import { useContext, useState } from "react";
 import { kindLabel } from "@/lib/describe";
 import { NODE_KINDS, type NodeKind } from "@/lib/topology";
 import { StudyContext } from "./StudyContext";
+import { TrafficLab } from "./TrafficLab";
 import { guide } from "./guide";
 import { lessonPair, studies, topics, type Topic } from "./lessons";
 import { reference, type Snapshot } from "./reference";
@@ -61,8 +62,10 @@ function Curve({ run, incident }: Readonly<{ run: Snapshot; incident?: string }>
 
 export function Learn() {
   return <div className="learn"><div className="learn-inner">
+    <TrafficLab />
     <Path />
-    <h2>Case studies</h2>
+    <div className="learn-key">02 / Case studies</div>
+    <h2>Outages, spikes and slow requests</h2>
     <p>Compare two designs on identical traffic. Change the conditions to see when the trade-off shifts.</p>
     <div className="learn-grid">
       {topics.map(topic => {
