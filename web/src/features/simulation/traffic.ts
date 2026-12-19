@@ -118,7 +118,7 @@ function build(setup: Setup): Topology {
       }
       return design;
     }
-    default: return services(setup);
+    case "mono3": case "mono4": case "split2": case "split3": return services(setup);
   }
 }
 
