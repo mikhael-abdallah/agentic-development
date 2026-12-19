@@ -111,6 +111,7 @@ function Architecture({ pair, set, topology, positions, workload, examples, side
       {arm.topology.nodes.map(n => <p key={n.id}>{componentName(n)} · {n.kind}
         {n.database && " · " + String(n.database.replicas) + " read replicas"}
         {n.service && " · " + String(n.service.instances) + " workers"}
+        {n.queue && " · buffer " + String(n.queue.capacity) + " · max in flight " + String(n.queue.maxInFlight)}
         {n.cache && " · " + String(n.cache.hitRatio * 100) + "% hits"}</p>)}
       {!examples && <p>Use canvas replaces this version and updates the shared traffic for both sides.</p>}
     </details>
