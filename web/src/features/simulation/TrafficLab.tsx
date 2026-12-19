@@ -2,17 +2,11 @@
 
 import { useContext, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Tradeoff, outcome } from "./Tradeoff";
 import { StudyContext } from "./StudyContext";
 import { changes, lessons, samples, trafficPair, type Change } from "./traffic";
 
 type Sample = typeof samples[number];
-
-function outcome(row: Sample, change: Change, limit: number) {
-  const [a, b] = row.read(change).map(([p99, failed]) => p99 <= limit && failed === 0);
-  if (a && b) return "Both";
-  if (a) return "A only";
-  return b ? "B only" : "Neither";
-}
 
 function Summary({ row, change }: Readonly<{ row: Sample; change: Change }>) {
   const [a, b] = row.read(change);
@@ -36,7 +30,7 @@ function Loads({ change, limit, row, select }: Readonly<{
     <div><span>Req/s</span><span className="rp-a">A · p99</span><span className="rp-b">B · p99</span><span>Meets goal</span></div>
     {samples.map(item => {
       const [a, b] = item.read(change);
-      const result = outcome(item, change, limit);
+      const result = outcome(item.read(change), limit);
       return <button type="button" key={item.rate}
         aria-label={`${String(item.rate)} req/s, p99 A ${String(a[0])} ms, B ${String(b[0])} ms. Meets goal: ${result}`}
         aria-pressed={row === item} onClick={() => { select(item); }}>
@@ -54,7 +48,8 @@ export function TrafficLab() {
   const play = useContext(StudyContext);
   const router = useRouter();
   const lesson = lessons(change);
-  const first = samples.find(item => outcome(item, change, limit) === "B only");
+  const pair = trafficPair(change, row.rate);
+  const first = samples.find(item => outcome(item.read(change), limit) === "B only");
   return <section className="learn-columns traffic" aria-label="Steady traffic">
     <div className="learn-story">
       <div className="learn-key">01 / Steady traffic</div>
@@ -72,10 +67,11 @@ export function TrafficLab() {
       <Loads change={change} limit={limit} row={row} select={select} />
       <div aria-live="polite">
         {first && <p><b>{first.rate} req/s</b> is the first tested load where only B meets the goal.</p>}
+        <Tradeoff pair={pair} readings={row.read(change)} limit={limit} arrivals={row.arrivals} />
         <Summary change={change} row={row} />
       </div>
       <button type="button" className="learn-run" disabled={!play} onClick={() => {
-        play?.(trafficPair(change, row.rate));
+        play?.(pair);
         router.push("/");
       }}>Run {row.rate} req/s in Compare A/B →</button>
       <small>{play ? "Replaces the current Study only. Open “Compare monthly costs” in the results to edit prices for each component type." : "Finish editing in Compare A/B to run this study."}</small>

@@ -121,3 +121,16 @@
   .traffic-loads,.traffic-loads div { font-size:.75rem }
   .traffic label { font-size:.8rem }
 }
+.learn-cost { margin:1rem 0 }
+.learn-cost-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; margin-bottom:.7rem }
+.learn-cost-pair div {
+  border-top:2px solid currentColor; background:#12141a; padding:.7rem; border-radius:.3rem;
+  font-size:.84rem; overflow-wrap:anywhere;
+}
+.learn-cost-pair b { display:block; margin-top:.15rem; font-size:1.07rem; font-weight:600; color:inherit }
+.learn-cost p { color:#e5e8f0; font-size:.91rem }
+.learn-cost .learn-warning { color:#efc16e; margin-top:.45rem }
+@media(max-width:39rem) {
+  .learn-cost-pair div { padding:.5rem; font-size:.73rem }
+  .learn-cost-pair b { font-size:.88rem }
+}

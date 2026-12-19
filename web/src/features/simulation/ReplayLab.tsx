@@ -181,12 +181,12 @@ function useComparison() {
     }
   }
   useEffect(() => () => { active.current?.abort(); }, []);
-  function replace(next: Pair) {
+  function replace(next: Pair, keepPrices = false) {
     active.current?.abort();
     running(false);
     save(undefined);
     fail("");
-    prices.change(next.prices ?? exampleRates);
+    if (!keepPrices) prices.change(next.prices ?? exampleRates);
     set(next);
   }
   return { run, pair, set, result, busy, error, replace, prices };
@@ -220,7 +220,7 @@ function useWorkspace(props: Props) {
   }
   function study(next?: Pair) {
     if (next) {
-      lesson.replace(next);
+      lesson.replace(next, true);
       void lesson.run(next);
     }
     focusStudy(true);
@@ -248,7 +248,7 @@ function useWorkspace(props: Props) {
   const designs = examples ? samples : mine;
   const current = forked ? imported : designs;
   return {
-    current: studying ? lesson : current,
+    current: studying ? lesson : current, studyPrices: lesson.prices,
     resume: () => { if (!forked && !studying) switchTo(!available && !source); },
     study, studying, fork, forked, examples: !studying && examples, switchTo, refresh, changed, available,
     canCompare: available || !!source,
@@ -348,7 +348,9 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
   return <>
     <WorkspaceHeader current={current} editing={!!editing} learning={learning} open={open} start={start}
       design={() => { show(false); }} fork={next => { space.fork(next); pick("a"); finish(); show(true); }} />
-    <StudyContext.Provider value={editing ? null : study}>{props.lessons}</StudyContext.Provider>
+    <PriceContext.Provider value={space.studyPrices}>
+      <StudyContext.Provider value={editing ? null : study}>{props.lessons}</StudyContext.Provider>
+    </PriceContext.Provider>
     <Activity mode={learning ? "hidden" : "visible"}>
     <Activity mode={open ? "hidden" : "visible"}>{props.children}</Activity>
     {editing && Editor && <Editor initial={snapshot(arm)} workload={pair.workload}

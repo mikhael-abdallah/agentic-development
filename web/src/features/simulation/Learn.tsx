@@ -6,6 +6,7 @@ import { useContext, useState } from "react";
 import { kindLabel } from "@/lib/describe";
 import { NODE_KINDS, type NodeKind } from "@/lib/topology";
 import { StudyContext } from "./StudyContext";
+import { Tradeoff } from "./Tradeoff";
 import { TrafficLab } from "./TrafficLab";
 import { guide } from "./guide";
 import { lessonPair, studies, topics, type Topic } from "./lessons";
@@ -91,7 +92,6 @@ export function Learn() {
 function Measures({ run }: Readonly<{ run: Snapshot }>) {
   const { a, b, arrivals } = run;
   const rows: [string, number, number][] = [
-    ["p99 (ms)", a.p99, b.p99],
     ["Completed / s", a.completed / 20, b.completed / 20],
     ["Failed", a.failed, b.failed],
     ["Unfinished", arrivals - a.completed - a.failed, arrivals - b.completed - b.failed],
@@ -137,6 +137,9 @@ export function Lesson({ topic }: Readonly<{ topic: Topic }>) {
             <span className="rp-b">B · {study.variants[1]}</span>
           </div>
           <Curve run={run} incident={incident.id} />
+          <Tradeoff pair={pair} arrivals={run.arrivals} readings={[
+            [run.a.p99, run.a.failed, run.a.completed], [run.b.p99, run.b.failed, run.b.completed],
+          ]} />
           <Measures run={run} />
         </div>
         <button className="learn-run" type="button" disabled={!play}

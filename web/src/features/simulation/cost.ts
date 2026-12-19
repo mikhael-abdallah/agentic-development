@@ -21,7 +21,7 @@ export const exampleRates = {
 };
 export type Rates = typeof exampleRates;
 
-export function estimate(arm: Arm, report: Report, book: Rates) {
+export function monthly(arm: Arm, book: Rates) {
   const { nodes } = arm.topology;
   const workers = nodes.reduce((sum, n) => sum + (n.service?.instances ?? 0), 0);
   const databases = nodes.reduce((sum, n) =>
@@ -33,8 +33,13 @@ export function estimate(arm: Arm, report: Report, book: Rates) {
   const storage = databases * book.gbStored * book.storage;
   const traffic = book.volume * book.requests + book.outbound * book.transfer;
   const total = compute + storage + traffic;
+  return { workers, databases, caches, balancers, compute, storage, traffic, total };
+}
+
+export function estimate(arm: Arm, report: Report, book: Rates) {
+  const costs = monthly(arm, book);
   const { completed, failed } = report.total;
   const success = completed + failed ? completed / (completed + failed) : undefined;
-  const perMillion = success && book.volume ? total / (book.volume * success) : undefined;
-  return { workers, databases, caches, balancers, compute, storage, traffic, total, success, perMillion };
+  const perMillion = success && book.volume ? costs.total / (book.volume * success) : undefined;
+  return { ...costs, success, perMillion };
 }
