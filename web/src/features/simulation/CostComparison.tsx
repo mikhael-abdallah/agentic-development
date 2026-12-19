@@ -1,3 +1,4 @@
+import { RdsReference } from "./RdsReference";
 import { useContext, useState } from "react";
 import { PriceContext, remember, usePrices, validRates } from "./prices";
 import { estimate, exampleRates, units, type Rates } from "./cost";
@@ -7,6 +8,7 @@ import "./cost.css";
 interface Comparison { pair: Pair; a: Report; b: Report }
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const fraction = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 4 });
+const hourly = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 });
 const digits = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const missing = "—";
 
@@ -15,6 +17,9 @@ function column(arm: Pair["a"], report: Report, rates: Rates) {
   return [
     ["Service instances", digits.format(c.workers)],
     ["DB primaries + replicas", digits.format(c.databases)],
+    ["DB class reference", c.databases ? c.tier.name : missing],
+    ["DB vCPUs / GiB total", String(c.databases * c.tier.cpu) + " / " + String(c.databases * c.tier.memory)],
+    ["Hourly rate per DB", c.databases ? hourly.format(c.hourly) : missing],
     ["Balancers / caches", String(c.balancers) + " / " + String(c.caches)],
     ["Compute", money.format(c.compute)],
     ["Storage", money.format(c.storage)],
@@ -34,7 +39,7 @@ function Breakdown({ inputs, rates }: Readonly<{ inputs: Comparison; rates: Rate
     <caption>Monthly scenario · USD</caption>
     <thead><tr><th>Measure</th><th className="rp-a">A</th><th className="rp-b">B</th></tr></thead>
     <tbody>{a.map(([label, value]) =>
-      <tr key={label}><th>{label}</th><td>{value}</td><td>{b.get(label)}</td></tr>)}</tbody>
+      <tr key={label} className={label === "Estimated monthly cost" ? "cost-total" : undefined}><th>{label}</th><td>{value}</td><td>{b.get(label)}</td></tr>)}</tbody>
   </table>;
 }
 
@@ -46,7 +51,8 @@ export function CostComparison(inputs: Readonly<Comparison>) {
   const valid = validRates(rates);
   return <details className="cost">
     <summary>Compare monthly costs</summary>
-    <p>Illustrative prices in USD. Change the shared assumptions for the displayed run.
+    <RdsReference rates={rates} />
+    <p>Prices in USD. The xlarge tier uses twice the base DB hourly rate. Change the shared assumptions for the displayed run.
       The monthly volume and outbound data are independent of the short replay.</p>
     <div className="cost-fields">
       {Object.entries(rates).map(([key, value]) => <label key={key}>{labels.get(key)}

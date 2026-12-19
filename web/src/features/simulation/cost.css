@@ -7,4 +7,8 @@
 .cost th,.cost td { padding:.55rem; text-align:right; border-bottom:1px solid #313440; overflow-wrap:anywhere }
 .cost th:first-child { text-align:left; font-weight:500; width:38% }
 .cost caption { color:#bcc1cb; text-align:left; margin:.6rem 0 }
-.cost tbody tr:nth-child(7) { background:#2c2823; color:#f6ce89; font-weight:600 }
+.cost .cost-total { background:#2c2823; color:#f6ce89; font-weight:600 }
+.rds-reference { margin-top:.7rem; overflow-wrap:anywhere; color:#bcc1cb; font-size:.84rem }
+.rds-reference summary,.rds-reference a { cursor:pointer; color:#efc16e; margin:.5rem 0 }
+.rds-reference ul { padding-left:1.1rem }
+.rds-reference details { padding-bottom:.6rem }

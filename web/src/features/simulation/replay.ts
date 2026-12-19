@@ -27,6 +27,7 @@ export interface Policy {
 }
 
 export interface Arm {
+  largeDatabase?: boolean;
   positions?: Design["positions"];
   label: string;
   topology: Topology;

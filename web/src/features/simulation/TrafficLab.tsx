@@ -4,7 +4,7 @@ import { useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Tradeoff, outcome } from "./Tradeoff";
 import { StudyContext } from "./StudyContext";
-import { changes, lessons, samples, trafficPair, type Change } from "./traffic";
+import { databaseChoices, serviceChoices, lessons, samples, trafficPair, type Change } from "./traffic";
 
 type Sample = typeof samples[number];
 
@@ -41,20 +41,39 @@ function Loads({ change, limit, row, select }: Readonly<{
   </div>;
 }
 
+const tracks = [
+  { name: "Database", options: databaseChoices },
+  { name: "Services", options: serviceChoices },
+  { name: "Cache", options: ["Cache"] },
+  { name: "API workers", options: ["API workers"] },
+] as const;
+
+function Choices({ change, choose }: Readonly<{ change: Change; choose: (key: Change) => void }>) {
+  const track = tracks.find(t => t.options.some(key => key === change));
+  return <>
+    <div className="learn-toggle traffic-topics">{tracks.map(t =>
+      <button type="button" key={t.name} aria-label={"Compare " + t.name}
+        aria-pressed={t === track} onClick={() => { choose(t.options[0]); }}>{t.name}</button>)}</div>
+    {track && track.options.length > 1 && <div className="traffic-options">{track.options.map(key =>
+      <button type="button" key={key} aria-label={"Compare " + key} aria-pressed={key === change}
+        onClick={() => { choose(key); }}>{key}</button>)}</div>}
+  </>;
+}
+
 export function TrafficLab() {
-  const [change, choose] = useState<Change>("Sharding");
+  const [change, choose] = useState<Change>("Scale up vs out");
   const [limit, setLimit] = useState(100);
   const [row, select] = useState<Sample>(samples[3]);
   const play = useContext(StudyContext);
   const router = useRouter();
   const lesson = lessons(change);
   const pair = trafficPair(change, row.rate);
+  const services = serviceChoices.some(key => key === change);
   const first = samples.find(item => outcome(item.read(change), limit) === "B only");
   return <section className="learn-columns traffic" aria-label="Steady traffic">
     <div className="learn-story">
       <div className="learn-key">01 / Steady traffic</div>
-      <div className="learn-toggle">{changes.map(key =>
-        <button type="button" key={key} aria-label={"Compare " + key} aria-pressed={key === change} onClick={() => { choose(key); }}>{key}</button>)}</div>
+      <Choices change={change} choose={choose} />
       <h2>{lesson.question}</h2>
       <p>A product catalog grows from 30 to 500 requests per second. Both designs receive the same traffic, with 90% reads and 10% writes.</p>
       <div className="traffic-path"><div className="rp-a">A · {lesson.a}</div><div className="rp-b">B · {lesson.b}</div></div>
@@ -66,7 +85,7 @@ export function TrafficLab() {
       <p>Select a load. Latency is in ms for completed requests.</p>
       <Loads change={change} limit={limit} row={row} select={select} />
       <div aria-live="polite">
-        {first && <p><b>{first.rate} req/s</b> is the first tested load where only B meets the goal.</p>}
+        {first ? <p><b>{first.rate} req/s</b> is the first tested load where only B meets the goal.</p> : <p>There is no tested load where only B meets the goal.</p>}
         <Tradeoff pair={pair} readings={row.read(change)} limit={limit} arrivals={row.arrivals} />
         <Summary change={change} row={row} />
       </div>
@@ -77,12 +96,13 @@ export function TrafficLab() {
       <small>{play ? "Replaces the current Study only. Open “Compare monthly costs” in the results to edit prices for each component type." : "Finish editing in Compare A/B to run this study."}</small>
     </div>
     <div className="learn-body">
+      {services && <p className="traffic-note">Monolith vs microservices · Each request does 10 ms of work on average. Splitting it adds a 2 ms hop between catalog (8 ms) and pricing (2 ms). Both designs share the same cache and database setup.</p>}
       <h3>Where does the work go?</h3><p>{lesson.why}</p>
       <aside><strong>Before you switch</strong><p>{lesson.cost}</p></aside>
       <details><summary>How to read the results</summary>
         <p>p99 is the time by which 99% of successful requests finish. Check unfinished work too. A growing queue can hide slow requests when the run ends.</p>
         <p>Each simulated run lasts 20 seconds with seed 42 and no warmup. Request rate counts incoming traffic. Database QPS is database calls divided by 20.</p>
-        <p>A round-robin balancer adds 0.4 ms. Workers average 6 ms. Each database has three connections, with reads averaging 16 ms and writes 26 ms. The write-through cache has an 82% read hit rate when present.</p>
+        <p>A round-robin balancer adds 0.4 ms. Each service queue holds 32 calls. {services ? "Catalog releases its worker before calling pricing." : "API workers average 6 ms."} We model three concurrent queries per two vCPUs, with 16 ms reads and 26 ms writes on both tiers. These workload assumptions are independent of AWS connection limits. RAM and disk I/O are not simulated. The write-through cache has an 82% read hit rate when present.</p>
       </details>
     </div>
   </section>;

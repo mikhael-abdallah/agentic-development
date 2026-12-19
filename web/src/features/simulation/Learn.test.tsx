@@ -9,7 +9,7 @@ import { demo, steady } from "./replay";
 import { reference } from "./reference";
 import { readExperiment, writeExperiment } from "./experiment";
 import { learnMetadata } from "./learnMetadata";
-import { changes, samples, trafficPair } from "./traffic";
+import { changes, serviceChoices, samples, trafficPair } from "./traffic";
 import { StudyContext } from "./StudyContext";
 import { PriceContext } from "./prices";
 import { exampleRates } from "./cost";
@@ -120,6 +120,7 @@ it("keeps a pending variant edit when history takes the reader back to Learn", (
 
 it("changes the first qualifying load with the latency goal and selected design", () => {
   render(<Learn />);
+  fireEvent.click(screen.getByRole("button", { name: "Compare Sharding" }));
   const first = () => screen.getByText(/first tested load/).textContent;
   expect(first()).toContain("150 req/s");
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "150" } });
@@ -134,6 +135,8 @@ it("changes the first qualifying load with the latency goal and selected design"
 it.each(changes)("opens every %s load as an editable steady comparison", change => {
   const play = vi.fn();
   render(<StudyContext.Provider value={play}><Learn /></StudyContext.Provider>);
+  const services = serviceChoices.some(key => key === change);
+  if (services) fireEvent.click(screen.getByRole("button", { name: "Compare Services" }));
   fireEvent.click(screen.getByRole("button", { name: "Compare " + change }));
   for (const { rate } of samples) {
     fireEvent.click(screen.getByRole("button", { name: name => name.startsWith(String(rate) + " req/s") }));
@@ -143,20 +146,24 @@ it.each(changes)("opens every %s load as an editable steady comparison", change 
     expect(pair.workload.rateRps).toBe(rate);
     expect(pair.incident).toEqual(steady);
     expect(pair.a.policy.shards).toBe(1);
-    expect(pair.b.policy.shards).toBe(change === "Sharding" ? 3 : 1);
-    expect(pair.a.topology.nodes.some(n => n.cache)).toBe(change === "API workers");
-    expect(pair.b.topology.nodes.some(n => n.cache)).toBe(change !== "Sharding");
-    expect(pair.a.topology.nodes.find(n => n.service)?.service?.instances).toBe(change === "API workers" ? 1 : 4);
-    expect(pair.b.topology.nodes.find(n => n.service)?.service?.instances).toBe(4);
-    expect(readExperiment(writeExperiment(pair, "test")).pair.workload).toEqual(pair.workload);
+    const partitions = ["Sharding", "Scale up vs out"].includes(change) ? 3 : 1;
+    expect(pair.b.policy.shards).toBe(change === "6 shards" ? 6 : partitions);
+    expect(pair.a.topology.nodes.some(n => n.cache)).toBe(services || change === "API workers");
+    expect(pair.b.topology.nodes.some(n => n.cache)).toBe(services || change === "API workers" || change === "Cache");
+    const copy = readExperiment(writeExperiment(pair, "test")).pair;
+    expect(copy.workload).toEqual(pair.workload);
+    expect(copy.a.largeDatabase).toBe(pair.a.largeDatabase);
+    expect(copy.b.largeDatabase).toBe(pair.b.largeDatabase);
+    expect(copy.b.topology).toEqual(pair.b.topology);
   }
 });
 
 it("weighs monthly cost against the selected steady goal and warns about unfinished work", () => {
   render(<Learn />);
-  expect(screen.getByText("$284.65/mo")).toBeDefined();
-  expect(screen.getByText("$463.85/mo")).toBeDefined();
-  expect(screen.getByText(/39 ms lower at \$179.20 more per month. Only B meets/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Compare Sharding" }));
+  expect(screen.getByText("$313.42/mo")).toBeDefined();
+  expect(screen.getByText("$550.16/mo")).toBeDefined();
+  expect(screen.getByText(/39 ms lower at \$236.74 more per month. Only B meets/)).toBeDefined();
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "150" } });
   expect(screen.getByText(/Keep A to save money/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: /^500 req/ }));
@@ -199,4 +206,35 @@ it("subtracts displayed prices when an hourly rate lands on half a cent", () => 
   expect(screen.getByText("$1.00/mo")).toBeDefined();
   expect(screen.getByText("$1.01/mo")).toBeDefined();
   expect(screen.getByText(/\$0.01 more per month/)).toBeDefined();
+});
+
+it("charges large DB compute separately from storage and shows when sharding helps", () => {
+  render(<Learn />);
+  const large = trafficPair("Scale up vs out", 320);
+  expect(large.a.topology.nodes.find(n => n.database)?.database).toMatchObject({
+    poolSize: 6, meanReadMs: 16, meanWriteMs: 26,
+  });
+  expect(screen.getByText("$429.49/mo")).toBeDefined();
+  expect(screen.getByText(/\$120.67 more per month/)).toBeDefined();
+  expect(screen.getByText(/DB rates and hardware based on AWS/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Compare 6 shards" }));
+  fireEvent.click(screen.getByRole("button", { name: /^400 req/ }));
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "250" } });
+  expect(screen.getByText(/Only B meets the goal/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Compare Scale up" }));
+  expect(screen.getByText(/\$116.07 more per month/)).toBeDefined();
+});
+
+it("separates the extra worker from the extra service boundary", () => {
+  const split = trafficPair("3 vs 3+1", 320);
+  const equal = trafficPair("4 vs 3+1", 320);
+  expect(split.b.topology).toEqual(equal.b.topology);
+  expect(split.b.topology.edges).toContainEqual({ from: "api", to: "pricing", perCallMs: 2 });
+  const replicas = (arm: typeof split.a) => arm.topology.nodes.flatMap(n => n.service ? [n.service.instances] : []);
+  expect(replicas(split.a)).toEqual([3]);
+  expect(replicas(equal.a)).toEqual([4]);
+  expect(replicas(split.b)).toEqual([3, 1]);
+  expect(replicas(trafficPair("3 vs 2+1", 320).b)).toEqual([2, 1]);
+  expect(replicas(trafficPair("API workers", 150).a)).toEqual([1]);
+  expect(replicas(trafficPair("API workers", 150).b)).toEqual([4]);
 });

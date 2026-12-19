@@ -1,3 +1,4 @@
+import { RdsReference } from "./RdsReference";
 import { useContext, useSyncExternalStore } from "react";
 import { exampleRates, monthly } from "./cost";
 import { PriceContext, validRates } from "./prices";
@@ -61,5 +62,6 @@ export function Tradeoff({ pair, readings, limit, arrivals }: Readonly<{
     {b[1] > a[1] && <p className="learn-warning">B also fails {b[1] - a[1]} more requests. Failed requests do not count toward p99.</p>}
     {backlog && <p className="learn-warning">Over 1% of requests remain unfinished in at least one design. Their latency is missing from p99.</p>}
     <small>Estimated USD at Study rates. Monthly volume and outbound data stay fixed across loads.</small>
+    <RdsReference rates={rates} />
   </section>;
 }

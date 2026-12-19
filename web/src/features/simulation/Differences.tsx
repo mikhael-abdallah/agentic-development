@@ -23,6 +23,7 @@ function fields(input: object, prefix = "", values = new Map<string, string>()) 
 function settings(arm: Arm) {
   const p = arm.policy;
   return {
+    dbPriceMultiplier: arm.largeDatabase ? 2 : 1,
     loadBalancing: title(p.balance || "fromDesign"), retries: title(p.retry || "off"),
     circuitBreaker: p.breaker, coalesceMisses: p.coalesce, dbShards: p.shards,
     inFlightCap: p.inflight, hedgeMs: p.hedgeMs, incidentTarget: arm.target,

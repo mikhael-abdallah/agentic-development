@@ -134,3 +134,14 @@
   .learn-cost-pair div { padding:.5rem; font-size:.73rem }
   .learn-cost-pair b { font-size:.88rem }
 }
+.traffic-options { display:flex; gap:.35rem; margin-bottom:1rem }
+.traffic-options button { flex:1; font-size:.86rem; padding:.48rem .1rem; color:var(--soft); border-bottom:2px solid var(--rim) }
+.traffic-options button[aria-pressed=true],.traffic-options button:hover { color:var(--gold); border-color:var(--gold) }
+.traffic .traffic-note { font-size:.91rem; color:var(--soft); margin-top:1.15rem }
+@media(max-width:39rem) {
+  .traffic-topics { display:grid; grid-template-columns:1fr 1fr }
+  .traffic-options button { font-size:.78rem }
+}
+@media(max-width:39rem) {
+  .traffic-options:has(button:nth-child(4)) { display:grid; grid-template-columns:1fr 1fr }
+}

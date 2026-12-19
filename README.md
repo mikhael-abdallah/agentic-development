@@ -10,11 +10,17 @@ and Next.js editor. No account or installation is required for the demo.
 
 ## Learn from a replay
 
-Open [Learn](https://simulator.mikhaelabdallah.com.br/learn/) and compare one database with three shards, add a cache, or increase API
-workers under steady traffic. Pick a latency goal and select one of seven
+Open [Learn](https://simulator.mikhaelabdallah.com.br/learn/) to compare one larger database with three or six shards or a replicated monolith with
+two microservices. The database track models vertical scaling with six
+query slots instead of three at twice the standard hourly compute rate.
+[Database pricing and capacity](docs/price-sharing.md) use Amazon RDS
+PostgreSQL in us-east-1. The workload and latency are simulated.
+The services track divides 10 ms of work between catalog and pricing, adds
+a 2 ms network hop and lets you compare equal worker counts before and
+after scaling catalog. Cache and API worker studies are also available. Pick a latency goal and select one of eight
 loads from 30 to 500 requests/s. The first qualifying sample depends on
 the workload and seed. Check unfinished work and test nearby rates before
-choosing a design. These runs use engine 0cd50fd.
+choosing a design. These runs use engine da5be72.
 
 The component guide follows a request from client to database. Each of the six additional case studies
 changes one decision across two operating conditions. Try

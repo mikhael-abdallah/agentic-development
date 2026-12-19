@@ -64,6 +64,7 @@ const policy = shape({
 });
 const coordinate: Rule = value => typeof value === "number" && Math.abs(value) <= 1_000_000;
 const armShape = shape({
+  largeDatabase: optional(bool),
   policy, target: string, label: string,
   positions: list(shape({ id, x: coordinate, y: coordinate }), 64),
   topology: shape({ nodes: list(value => nodes.some(test => test(value)), 64), edges: list(edge, 4096) }),

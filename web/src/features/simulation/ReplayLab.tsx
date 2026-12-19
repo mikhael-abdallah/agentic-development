@@ -93,7 +93,7 @@ function Architecture({ pair, set, topology, positions, workload, examples, side
   const options = targets(arm.topology, pair.incident);
   const useCanvas = () => {
     const label = "Canvas · " + String(topology.nodes.length) + " nodes";
-    set({ ...pair, workload, customTopology: true, [side]: capture(arm, snapshot({ topology, positions }), pair.incident, label) });
+    set({ ...pair, workload, customTopology: true, [side]: capture({ ...arm, largeDatabase: false }, snapshot({ topology, positions }), pair.incident, label) });
   };
   return <div className="rp-section">
     <div className="rp-switch">
@@ -119,6 +119,8 @@ function Architecture({ pair, set, topology, positions, workload, examples, side
         {options.map(n => <option key={n.id} value={n.id}>{componentName(n)}</option>)}
       </select>
     </label>}
+    {arm.topology.nodes.some(n => n.database) && <label><input type="checkbox" checked={!!arm.largeDatabase}
+      onChange={e => { change({ largeDatabase: e.target.checked }); }} /> db.m6g.xlarge pricing (2× rate, no automatic speed change)</label>}
     <Strategies policy={arm.policy} edit={patch => { change({ policy: { ...arm.policy, ...patch } }); }} />
     <p>Zero disables the in-flight cap or read hedge. The breaker opens for 1 s after five failures.</p>
     <button type="button" className="rp-link" onClick={() => { set({ ...pair, customTopology: true, b: pair.a }); }}>Copy A to B</button>
