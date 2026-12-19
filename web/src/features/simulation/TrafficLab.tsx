@@ -102,7 +102,7 @@ export function TrafficLab() {
       <details><summary>How to read the results</summary>
         <p>p99 is the time by which 99% of successful requests finish. Check unfinished work too. A growing queue can hide slow requests when the run ends.</p>
         <p>Each simulated run lasts 20 seconds with seed 42 and no warmup. Request rate counts incoming traffic. Database QPS is database calls divided by 20.</p>
-        <p>A round-robin balancer adds 0.4 ms. Each service queue holds 32 calls. {services ? "Catalog releases its worker before calling pricing." : "API workers average 6 ms."} Standard databases have three connections and average 16 ms per read and 26 ms per write. The large tier has four connections and averages 14 ms and 22 ms. These are example hardware assumptions. The write-through cache has an 82% read hit rate when present.</p>
+        <p>A round-robin balancer adds 0.4 ms. Each service queue holds 32 calls. {services ? "Catalog releases its worker before calling pricing." : "API workers average 6 ms."} We model three concurrent queries per two vCPUs, with 16 ms reads and 26 ms writes on both tiers. These workload assumptions are independent of AWS connection limits. RAM and disk I/O are not simulated. The write-through cache has an 82% read hit rate when present.</p>
       </details>
     </div>
   </section>;

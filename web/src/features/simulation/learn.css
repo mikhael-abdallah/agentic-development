@@ -142,3 +142,6 @@
   .traffic-topics { display:grid; grid-template-columns:1fr 1fr }
   .traffic-options button { font-size:.78rem }
 }
+@media(max-width:39rem) {
+  .traffic-options:has(button:nth-child(4)) { display:grid; grid-template-columns:1fr 1fr }
+}

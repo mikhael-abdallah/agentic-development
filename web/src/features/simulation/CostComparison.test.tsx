@@ -29,8 +29,20 @@ it("edits a common price list, handles missing outcomes and resets invalid price
   fireEvent.change(field, { target: { value: "" } });
   expect(screen.getByRole("alert")).toBeDefined();
   fireEvent.change(field, { target: { value: "10" } });
-  expect(screen.getByText("$4.85")).toBeDefined();
-  expect(screen.getByText("$7.25")).toBeDefined();
+  expect(screen.getByText("$5.24")).toBeDefined();
+  expect(screen.getByText("$8.42")).toBeDefined();
   fireEvent.click(screen.getByText("Reset example rates"));
   expect(field).toHaveProperty("value", "730");
+});
+
+it("distinguishes custom rates from the RDS reference and shows the tier resources", () => {
+  const pair = demo();
+  pair.a.largeDatabase = true;
+  render(<CostComparison pair={pair} a={observed} b={observed} />);
+  expect(screen.getByText("db.m6g.xlarge")).toBeDefined();
+  expect(screen.getByText("$0.318")).toBeDefined();
+  expect(screen.getByText("4 / 16")).toBeDefined();
+  fireEvent.change(screen.getByLabelText("DB instance / h"), { target: { value: "0.2" } });
+  expect(screen.getByText(/Custom DB rates in use/)).toBeDefined();
+  expect(screen.getByText("$0.40")).toBeDefined();
 });

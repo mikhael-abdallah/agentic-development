@@ -146,7 +146,8 @@ it.each(changes)("opens every %s load as an editable steady comparison", change 
     expect(pair.workload.rateRps).toBe(rate);
     expect(pair.incident).toEqual(steady);
     expect(pair.a.policy.shards).toBe(1);
-    expect(pair.b.policy.shards).toBe(["Sharding", "Scale up vs out"].includes(change) ? 3 : 1);
+    const partitions = ["Sharding", "Scale up vs out"].includes(change) ? 3 : 1;
+    expect(pair.b.policy.shards).toBe(change === "6 shards" ? 6 : partitions);
     expect(pair.a.topology.nodes.some(n => n.cache)).toBe(services || change === "API workers");
     expect(pair.b.topology.nodes.some(n => n.cache)).toBe(services || change === "API workers" || change === "Cache");
     const copy = readExperiment(writeExperiment(pair, "test")).pair;
@@ -160,9 +161,9 @@ it.each(changes)("opens every %s load as an editable steady comparison", change 
 it("weighs monthly cost against the selected steady goal and warns about unfinished work", () => {
   render(<Learn />);
   fireEvent.click(screen.getByRole("button", { name: "Compare Sharding" }));
-  expect(screen.getByText("$284.65/mo")).toBeDefined();
-  expect(screen.getByText("$463.85/mo")).toBeDefined();
-  expect(screen.getByText(/39 ms lower at \$179.20 more per month. Only B meets/)).toBeDefined();
+  expect(screen.getByText("$313.42/mo")).toBeDefined();
+  expect(screen.getByText("$550.16/mo")).toBeDefined();
+  expect(screen.getByText(/39 ms lower at \$236.74 more per month. Only B meets/)).toBeDefined();
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "150" } });
   expect(screen.getByText(/Keep A to save money/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: /^500 req/ }));
@@ -211,15 +212,17 @@ it("charges large DB compute separately from storage and shows when sharding hel
   render(<Learn />);
   const large = trafficPair("Scale up vs out", 320);
   expect(large.a.topology.nodes.find(n => n.database)?.database).toMatchObject({
-    poolSize: 4, meanReadMs: 14, meanWriteMs: 22,
+    poolSize: 6, meanReadMs: 16, meanWriteMs: 26,
   });
-  expect(screen.getByText("$372.25/mo")).toBeDefined();
-  expect(screen.getByText(/\$91.60 more per month/)).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: /^320 req/ }));
+  expect(screen.getByText("$429.49/mo")).toBeDefined();
+  expect(screen.getByText(/\$120.67 more per month/)).toBeDefined();
+  expect(screen.getByText(/DB rates and hardware based on AWS/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Compare 6 shards" }));
+  fireEvent.click(screen.getByRole("button", { name: /^400 req/ }));
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "250" } });
   expect(screen.getByText(/Only B meets the goal/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Compare Scale up" }));
-  expect(screen.getByText(/\$87.60 more per month/)).toBeDefined();
+  expect(screen.getByText(/\$116.07 more per month/)).toBeDefined();
 });
 
 it("separates the extra worker from the extra service boundary", () => {

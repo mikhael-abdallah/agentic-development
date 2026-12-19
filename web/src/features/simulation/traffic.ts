@@ -1,8 +1,9 @@
+import { rds } from "./cost";
 import { catalog } from "./catalog";
 import type { Topology } from "@/lib/topology";
 import { demo, steady, type Pair } from "./replay";
 
-export const databaseChoices = ["Scale up vs out", "Scale up", "Sharding"] as const;
+export const databaseChoices = ["Scale up vs out", "Scale up", "Sharding", "6 shards"] as const;
 export const serviceChoices = ["3 vs 2+1", "3 vs 3+1", "4 vs 3+1"] as const;
 export const changes = [...databaseChoices, ...serviceChoices, "Cache", "API workers"] as const;
 export type Change = typeof changes[number];
@@ -10,16 +11,23 @@ export type Change = typeof changes[number];
 export const lessons = catalog<Change, { question: string; a: string; b: string; why: string; cost: string }>({
   "Scale up vs out": {
     question: "One larger database or three shards?",
-    a: "1 large DB · 4 connections",
-    b: "3 standard shards · 3 connections each",
-    why: "A faster database shares one queue across all keys. Shards have nine connections in total, but a busy key can only use its own shard. Compare 200 and 320 req/s with a 250 ms goal.",
-    cost: "The large database costs twice the standard hourly rate. Sharding pays for three instances and storage per instance. The model excludes migration, rebalancing and cross-shard queries.",
+    a: "1 × db.m6g.xlarge · 4 vCPUs · 16 GiB",
+    b: "3 × db.m6g.large · 6 vCPUs · 24 GiB total",
+    why: "The larger instance pools six query slots across all keys. Shards have nine connections in total, but a busy key can only use its own shard. Compare at 320 req/s with a 150 ms goal. Then try six shards.",
+    cost: "The xlarge instance costs twice the large hourly rate. Sharding pays for three instances and storage per instance. The model excludes migration, rebalancing and cross-shard queries.",
+  },
+  "6 shards": {
+    question: "When do six shards earn their cost?",
+    a: "1 × db.m6g.xlarge · 4 vCPUs · 16 GiB",
+    b: "6 × db.m6g.large · 12 vCPUs · 48 GiB total",
+    why: "Each shard owns three query slots. At 400 req/s, compare the unfinished work with a single queue on the larger instance. At 500 req/s, check whether either design still meets your goal.",
+    cost: "Six shards triple the compute bill of one xlarge and provision six storage volumes. Test key skew and the cost of cross-shard transactions before committing.",
   },
   "Scale up": {
     question: "How far can one database go?",
-    a: "1 standard DB · 3 connections",
-    b: "1 large DB · 4 connections",
-    why: "Vertical scaling gives one machine more capacity. Here a faster CPU and storage are modeled by shorter service times and one extra concurrent query. Increasing a connection limit alone would not make queries faster.",
+    a: "1 × db.m6g.large · 2 vCPUs · 8 GiB",
+    b: "1 × db.m6g.xlarge · 4 vCPUs · 16 GiB",
+    why: "Vertical scaling gives one machine more capacity. We double vCPUs and memory, then model twice as many concurrent queries. A single query takes the same time on both tiers.",
     cost: "The larger instance doubles the hourly compute price and keeps one storage allocation. Try 200 req/s, then see whether either tier can keep up at 320.",
   },
   "3 vs 2+1": {
@@ -45,8 +53,8 @@ export const lessons = catalog<Change, { question: string; a: string; b: string;
   },
   Sharding: {
     question: "When should you split a database?",
-    a: "4 workers → 1 database",
-    b: "4 workers → 3 shards",
+    a: "1 × db.m6g.large · 2 vCPUs · 8 GiB",
+    b: "3 × db.m6g.large · 6 vCPUs · 24 GiB total",
     why: "Each key maps to one shard. Three pools give you nine connections instead of three. A hot key can still overload one pool.",
     cost: "Compare with Scale up before splitting the data. Sharding adds routing, rebalancing and cross-shard query costs that this simulation leaves out.",
   },
@@ -81,9 +89,9 @@ function topology(workers: number, cache: boolean): Topology {
   return { nodes, edges };
 }
 
-type Setup = "standard" | "large" | "sharded" | "cached" | "single" | "mono3" | "mono4" | "split2" | "split3";
+type Setup = "six" | "standard" | "large" | "sharded" | "cached" | "single" | "mono3" | "mono4" | "split2" | "split3";
 const designs = catalog<Change, [Setup, Setup]>({
-  Sharding: ["standard", "sharded"], "Scale up": ["standard", "large"], "Scale up vs out": ["large", "sharded"],
+  "6 shards": ["large", "six"], Sharding: ["standard", "sharded"], "Scale up": ["standard", "large"], "Scale up vs out": ["large", "sharded"],
   Cache: ["standard", "cached"], "API workers": ["single", "cached"],
   "3 vs 2+1": ["mono3", "split2"], "3 vs 3+1": ["mono3", "split3"], "4 vs 3+1": ["mono4", "split3"],
 });
@@ -110,11 +118,11 @@ function build(setup: Setup): Topology {
   switch (setup) {
     case "cached": return topology(4, true);
     case "single": return topology(1, true);
-    case "standard": case "sharded": return topology(4, false);
+    case "six": case "standard": case "sharded": return topology(4, false);
     case "large": {
       const design = topology(4, false);
       for (const node of design.nodes) {
-        if (node.database) node.database = { poolSize: 4, meanReadMs: 14, meanWriteMs: 22, replicas: 0 };
+        if (node.database) node.database.poolSize *= rds.large.cpu / rds.standard.cpu;
       }
       return design;
     }
@@ -126,9 +134,10 @@ export function trafficPair(change: Change, rate: number): Pair {
   const pair = demo(steady);
   const [a, b] = designs(change);
   function arm(setup: Setup, label: string): Pair["a"] {
+    const partitions = setup === "six" ? 6 : 1;
     return { label: label + " · " + change, target: "", topology: build(setup),
       ...(setup === "large" && { largeDatabase: true }),
-      policy: { ...pair.a.policy, balance: "", shards: setup === "sharded" ? 3 : 1 } };
+      policy: { ...pair.a.policy, balance: "", shards: setup === "sharded" ? 3 : partitions } };
   }
   return { ...pair, customTopology: true, workload: { ...pair.workload, rateRps: rate },
     a: arm(a, "Baseline"), b: arm(b, "Alternative") };
@@ -147,37 +156,42 @@ function sample(rate: number, arrivals: number, runs: Record<Setup, Reading>) {
 
 export const samples = [
   sample(30, 591, {
-    standard: [94.8, 0, 591, 591], large: [79.4, 0, 591, 591], sharded: [91.8, 0, 591, 591],
+    standard: [94.8, 0, 591, 591], large: [91.8, 0, 591, 591], six: [91.8, 0, 591, 591], sharded: [91.8, 0, 591, 591],
     cached: [75.8, 0, 591, 147], single: [77.0, 0, 591, 147],
     mono3: [81.1, 0, 591, 147], mono4: [81.1, 0, 591, 147], split2: [82.4, 0, 591, 147], split3: [82.4, 0, 591, 147],
   }),
   sample(110, 2125, {
-    standard: [91.8, 0, 2123, 2124], large: [74.7, 0, 2124, 2124], sharded: [86.8, 0, 2123, 2124],
+    standard: [91.8, 0, 2123, 2124], large: [83.5, 0, 2123, 2124], six: [86.1, 0, 2123, 2124], sharded: [86.8, 0, 2123, 2124],
     cached: [68.1, 0, 2124, 553], single: [92.8, 0, 2124, 553],
     mono3: [75.7, 0, 2123, 553], mono4: [73.4, 0, 2123, 553], split2: [79.0, 0, 2124, 553], split3: [74.3, 0, 2124, 553],
   }),
   sample(130, 2518, {
-    standard: [98.9, 0, 2516, 2518], large: [75.8, 0, 2517, 2518], sharded: [92.4, 0, 2516, 2518],
+    standard: [98.9, 0, 2516, 2518], large: [84.3, 0, 2516, 2518], six: [86.8, 0, 2516, 2518], sharded: [92.4, 0, 2516, 2518],
     cached: [71.5, 0, 2517, 649], single: [118.0, 0, 2516, 649],
     mono3: [80.9, 0, 2517, 649], mono4: [78.5, 0, 2517, 649], split2: [85.3, 0, 2516, 649], split3: [80.1, 0, 2517, 649],
   }),
   sample(150, 2919, {
-    standard: [131.4, 0, 2916, 2918], large: [75.1, 0, 2916, 2918], sharded: [92.4, 0, 2916, 2918],
+    standard: [131.4, 0, 2916, 2918], large: [84.6, 0, 2916, 2918], six: [86.8, 0, 2916, 2918], sharded: [92.4, 0, 2916, 2918],
     cached: [76.7, 0, 2917, 753], single: [157.1, 0, 2903, 748],
     mono3: [82.9, 0, 2915, 753], mono4: [81.5, 0, 2915, 753], split2: [89.7, 0, 2913, 753], split3: [84.8, 0, 2915, 753],
   }),
   sample(200, 3891, {
-    standard: [1947.7, 0, 3478, 3889], large: [84.7, 0, 3888, 3889], sharded: [97.2, 0, 3887, 3889],
+    standard: [1947.7, 0, 3478, 3889], large: [86.8, 0, 3887, 3889], six: [93.5, 0, 3887, 3889], sharded: [97.2, 0, 3887, 3889],
     cached: [78.3, 0, 3888, 1001], single: [271.6, 561, 3297, 849],
     mono3: [89.5, 0, 3888, 1001], mono4: [83.5, 0, 3888, 1001], split2: [111.0, 0, 3887, 1001], split3: [88.9, 0, 3887, 1001],
   }),
   sample(320, 6319, {
-    standard: [8587.9, 0, 3487, 6319], large: [2976.9, 0, 5306, 6319], sharded: [226.7, 0, 6286, 6319],
+    standard: [8587.9, 0, 3487, 6319], large: [136.5, 0, 6291, 6319], six: [100.7, 0, 6314, 6319], sharded: [226.7, 0, 6286, 6319],
     cached: [86.0, 0, 6313, 1614], single: [289.1, 2925, 3363, 844],
     mono3: [177.5, 382, 5916, 1510], mono4: [101.0, 0, 6312, 1613], split2: [218.5, 1337, 4947, 1248], split3: [114.0, 0, 6312, 1613],
   }),
+  sample(400, 7931, {
+    standard: [10819.1, 0, 3489, 7930], large: [2476.5, 0, 6940, 7930], six: [144.8, 0, 7924, 7930], sharded: [2604.4, 0, 7400, 7930],
+    cached: [101.9, 0, 7929, 2027], single: [298.6, 4554, 3344, 881],
+    mono3: [196.8, 1874, 6023, 1524], mono4: [153.0, 122, 7779, 1996], split2: [225.1, 2906, 4992, 1304], split3: [171.2, 493, 7396, 1891],
+  }),
   sample(500, 9883, {
-    standard: [12610.5, 0, 3490, 9882], large: [9021.7, 0, 5315, 9882], sharded: [6002.3, 0, 8365, 9882],
+    standard: [12610.5, 0, 3490, 9882], large: [5932.5, 0, 6945, 9882], six: [1203.2, 0, 9656, 9882], sharded: [6002.3, 0, 8365, 9882],
     cached: [163.2, 0, 9874, 2522], single: [295.7, 6488, 3363, 898],
     mono3: [201.5, 3797, 6051, 1563], mono4: [174.1, 1819, 8028, 2017], split2: [224.3, 4768, 5078, 1298], split3: [186.8, 2300, 7548, 1909],
   }),
