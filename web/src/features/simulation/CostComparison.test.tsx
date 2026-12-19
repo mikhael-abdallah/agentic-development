@@ -54,13 +54,14 @@ it("projects accepted sends, deliveries and successful deletes across queues wit
   const rates = { ...exampleRates, volume: 2 };
   const arm = demo().a;
   const result = estimate(arm, report, rates);
+  if (!result.sqs || result.total === undefined) throw new Error("Missing projection");
   expect(result.sqs.sends).toBeCloseTo(1.8);
   expect(result.sqs.receives).toBeCloseTo(1.4);
   expect(result.sqs.deletes).toBeCloseTo(1.2);
   expect(result.sqs.fee).toBeCloseTo(1.7);
-  expect(result.total).toBeCloseTo(estimate(arm, observed, rates).total + 1.7);
+  expect(result.total).toBeCloseTo((estimate(arm, observed, rates).total ?? 0) + 1.7);
   expect(result.perMillion).toBeCloseTo(result.total / 1.8);
-  expect(estimate(arm, report, { ...rates, volume: 0 }).sqs.fee).toBe(0);
+  expect(estimate(arm, report, { ...rates, volume: 0 }).sqs?.fee).toBe(0);
 });
 
 it("uses AWS tiers without resetting the allowance for each band", () => {
@@ -80,4 +81,19 @@ it("shows the SQS price and recomputes it when monthly demand changes", () => {
   expect(screen.getByText("$1.00")).toBeDefined();
   fireEvent.change(screen.getByLabelText("Service instance / h"), {target: {value:"0.2"}});
   expect(screen.getByText(/Custom rates in use/)).toBeDefined();
+});
+
+it("withholds the queue bill and total without a matching denominator unless demand is zero", () => {
+  const jobs = { accepted: 0, processed: 0, failed: 0, rejected: 0, waiting: 0, inFlight: 0, peak: 0 };
+  const empty = { ...observed, queues: { jobs }, total: { ...observed.total, arrivals: 0, completed: 0, failed: 0 } };
+  const pair = demo();
+  const unavailable = estimate(pair.b, { ...empty, queueArrivals: 0 }, exampleRates);
+  expect(unavailable.sqs).toBeUndefined();
+  expect(unavailable.total).toBeUndefined();
+  expect(unavailable.perMillion).toBeUndefined();
+  render(<CostComparison pair={pair} a={observed} b={empty} />);
+  expect(screen.getAllByText("No sample")).toHaveLength(1);
+  fireEvent.change(screen.getByLabelText("Million requests / month"), {target: {value:"0"}});
+  expect(screen.queryByText("No sample")).toBeNull();
+  expect(estimate(pair.b, empty, { ...exampleRates, volume: 0 }).sqs?.fee).toBe(0);
 });

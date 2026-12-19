@@ -14,10 +14,10 @@ const missing = "—";
 
 function queueRows(sqs: ReturnType<typeof estimate>["sqs"]) {
   return [
-    ["SQS sends (M)", digits.format(sqs.sends)],
-    ["Receives (M)", digits.format(sqs.receives)],
-    ["Deletes (M)", digits.format(sqs.deletes)],
-    ["SQS FIFO", money.format(sqs.fee)],
+    ["SQS sends (M)", sqs ? digits.format(sqs.sends) : missing],
+    ["Receives (M)", sqs ? digits.format(sqs.receives) : missing],
+    ["Deletes (M)", sqs ? digits.format(sqs.deletes) : missing],
+    ["SQS FIFO", sqs ? money.format(sqs.fee) : missing],
   ] as const;
 }
 
@@ -37,7 +37,7 @@ function column(arm: Pair["a"], report: Report, rates: Rates, showQueues: boolea
     ["Storage", money.format(c.storage)],
     ["Requests + egress", money.format(c.traffic)],
     ...(showQueues ? queueRows(c.sqs) : []),
-    ["Estimated monthly cost", money.format(c.total)],
+    ["Estimated monthly cost", c.total === undefined ? "No sample" : money.format(c.total)],
     ["Completed per second", digits.format(report.total.rate)],
     ["p99 (ms)", report.total.completed ? digits.format(report.total.p99) : missing],
     ["Success among outcomes", c.success === undefined ? missing : fraction.format(c.success)],
@@ -82,7 +82,7 @@ export function CostComparison(inputs: Readonly<Comparison>) {
       <p role="alert">Enter 1–744 hours and nonnegative amounts up to one trillion.</p>}
     {(inputs.a.queues ?? inputs.b.queues) && <p>SQS FIFO projects the replay mix, including warmup, onto monthly client demand. Each accepted message costs one send,
       each delivery one receive and each success one delete. Rejected publishes stop before SQS. Assumes up to 64 KB,
-      no batching, empty polls, redelivery or KMS charges. M = million operations. A backlog can defer charges beyond the replay. Check rejections and waiting messages before choosing a cheaper design.</p>}
+      no batching, empty polls, redelivery or KMS charges. M = million operations. If there is no arrival sample, increase the simulation duration. A backlog can defer charges beyond the replay. Check rejections and waiting messages before choosing a cheaper design.</p>}
     <p>Counts one primary plus read replicas per shard. Storage is per physical database instance.
       Success uses completed and failed outcomes, excluding unfinished work. Cost per million successes
       assumes this fraction persists across the entered demand. Zero volume or no successes gives no estimate.</p>

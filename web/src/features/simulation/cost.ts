@@ -47,9 +47,9 @@ export function monthly(arm: Arm, book: Rates) {
 export function estimate(arm: Arm, report: Report, book: Rates) {
   const costs = monthly(arm, book);
   const sqs = sqsUsage(report, book.volume);
-  const total = costs.total + sqs.fee;
+  const total = sqs ? costs.total + sqs.fee : undefined;
   const { completed, failed } = report.total;
   const success = completed + failed ? completed / (completed + failed) : undefined;
-  const perMillion = success && book.volume ? total / (book.volume * success) : undefined;
+  const perMillion = success && book.volume && total !== undefined ? total / (book.volume * success) : undefined;
   return { ...costs, total, sqs, success, perMillion };
 }

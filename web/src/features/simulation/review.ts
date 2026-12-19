@@ -76,10 +76,12 @@ function measure(report: Report & { cohort?: Cohort }, arm: Arm, rates: Rates): 
   if (!c || frames.length !== 40 || !total.arrivals || c.completed + c.failed + c.pending !== total.arrivals) {
     throw new Error("Missing arrival accounting. Increase the sample or check the engine version.");
   }
+  const monthly = estimate(arm, report, rates).total;
+  if (monthly === undefined) throw new Error("Missing SQS sample. Increase the run duration or check the engine version.");
   const hot = c.pools.toSorted((x,y) => y.rejected - x.rejected || y.queue - x.queue || y.util - x.util);
   return { frames: frames.map(f => f.arrivals), hot,
     value: { p99: c.p99Ms, lost: c.failed + c.pending, completed: c.completed,
-      rate: total.rate, arrivals: total.arrivals, monthly: estimate(arm, report, rates).total } };
+      rate: total.rate, arrivals: total.arrivals, monthly } };
 }
 
 function judge(a: Sample, b: Sample) {

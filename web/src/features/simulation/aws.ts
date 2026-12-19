@@ -27,6 +27,7 @@ export function fifo(millions: number) {
 
 export function sqsUsage(report: Report, volume: number) {
   // Queue snapshots include warmup. The usual total.arrivals excludes it.
+  if (volume > 0 && report.queues && !report.queueArrivals) return undefined;
   const scale = report.queueArrivals ? volume / report.queueArrivals : 0;
   let sends = 0;
   let receives = 0;
