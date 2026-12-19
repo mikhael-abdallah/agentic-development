@@ -36,13 +36,14 @@ type simulateRequest struct {
 // slower — the kind of mistake that is only ever found by someone acting on
 // the wrong number.
 type simulateResponse struct {
-	Arrived    int                 `json:"arrived"`
-	Completed  int                 `json:"completed"`
-	Dropped    int                 `json:"dropped"`
-	Throughput float64             `json:"throughputRps"`
-	Latency    latencyBody         `json:"latency"`
-	Nodes      map[string]nodeBody `json:"nodes"`
-	Bottleneck string              `json:"bottleneck,omitempty"`
+	Queues     map[string]sim.QueueStats `json:"queues,omitempty"`
+	Arrived    int                       `json:"arrived"`
+	Completed  int                       `json:"completed"`
+	Dropped    int                       `json:"dropped"`
+	Throughput float64                   `json:"throughputRps"`
+	Latency    latencyBody               `json:"latency"`
+	Nodes      map[string]nodeBody       `json:"nodes"`
+	Bottleneck string                    `json:"bottleneck,omitempty"`
 }
 
 type latencyBody struct {
@@ -142,6 +143,7 @@ func responseOf(res sim.Result) simulateResponse {
 		nodes[id] = nodeBody{Served: n.Served, Dropped: n.Dropped, Utilization: n.Utilization}
 	}
 	return simulateResponse{
+		Queues:     res.Queues,
 		Arrived:    res.Arrived,
 		Completed:  res.Completed,
 		Dropped:    res.Dropped,

@@ -7,6 +7,12 @@ interface Step {
 }
 
 export const guide = catalog<NodeKind, Step>({
+  queue: {
+    icon:"M2 7h20v10H2zM7 7v10m5-10v10m5-10v10",
+    purpose:"A FIFO queue acknowledges accepted messages before a worker finishes. A full buffer rejects new messages. Consumer failures are counted separately.",
+    control:"In Design, open Webhook queue and raise traffic to 120 req/s. Compare the backlog before and after doubling workers and max in flight.",
+    study:"scaling",
+  },
   client: {
     icon:"M3 4h18v13H3zM12 17v4m-5 0h10",
     purpose:"The client generates the requests that enter your system. A retry creates another attempt for the same request, so a fixed arrival rate can hide growing work.",

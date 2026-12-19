@@ -52,6 +52,7 @@ const FULLY_DESCRIBED: DesignNode[] = [
       ],
     },
   },
+  { id: "jobs", kind: "queue", label: "Jobs", queue: { capacity: 100, maxInFlight: 2 } },
   { id: "cache", kind: "cache", label: "Key cache", cache: { hitRatio: 0.8, hitLatencyMs: 0.4, writePolicy: "writeBack" } },
   {
     id: "db",
@@ -82,7 +83,7 @@ const FULLY_DESCRIBED: DesignNode[] = [
  *  by a key held in a variable. */
 const paramsOf = new Map<string, object>(
   FULLY_DESCRIBED.flatMap((node) =>
-    [node.loadBalancer, node.service, node.cache, node.database]
+    [node.loadBalancer, node.service, node.queue, node.cache, node.database]
       .filter((params) => params !== undefined)
       .map((params) => [node.kind, params]),
   ),

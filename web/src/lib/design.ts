@@ -152,6 +152,7 @@ function unshared(node: DesignNode): DesignNode {
   if (copy.service !== undefined) {
     copy.service = { ...copy.service };
   }
+  if (copy.queue) copy.queue = { ...copy.queue };
   if (copy.cache !== undefined) {
     copy.cache = { ...copy.cache };
   }
@@ -268,6 +269,7 @@ export function whyNotConnect(design: Design, from: string, to: string): string 
   if (design.topology.edges.some((edge) => edge.from === from && edge.to === to)) {
     return "That connection is already there.";
   }
+  if (source.queue && design.topology.edges.some(edge => edge.from === from)) return "Use one consumer service per queue.";
   if (reaches(design.topology, to, from)) {
     return "Requests would flow in a circle.";
   }
@@ -348,6 +350,8 @@ export function whyNotRun(topology: Topology): string | null {
       return cannot;
     }
   }
+  const missing = topology.nodes.some(node => node.queue && !topology.edges.some(edge => edge.from === node.id));
+  if (missing) return "Connect each queue to its consumer service.";
   const reached = reachableFrom(topology, client.id);
   const stranded = topology.nodes.find((node) => !reached.has(node.id));
   if (stranded !== undefined) {

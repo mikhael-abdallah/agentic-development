@@ -61,13 +61,13 @@ func TestTheUrlShortenerIsShipped(t *testing.T) {
 	if shortener.ID == "" {
 		t.Fatal("the url-shortener preset is not among the embedded scenarios")
 	}
-	// Every kind the simulator models, because the point of the first preset
-	// is that it exercises the whole engine rather than a corner of it.
+	// Every synchronous kind belongs in the first preset. The webhook preset
+	// exercises asynchronous delivery.
 	kinds := map[NodeKind]bool{}
 	for _, n := range shortener.Topology.Nodes {
 		kinds[n.Kind] = true
 	}
-	for _, want := range Kinds() {
+	for _, want := range []NodeKind{KindClient, KindLoadBalancer, KindService, KindCache, KindDatabase} {
 		if !kinds[want] {
 			t.Errorf("the url-shortener preset has no %s", want)
 		}

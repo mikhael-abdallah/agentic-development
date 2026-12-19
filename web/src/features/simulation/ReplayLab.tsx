@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { QueueResults } from "./Results";
 import { StudyContext } from "./StudyContext";
 import { Activity, memo, type ComponentType, type PropsWithChildren, useEffect, useRef, useState } from "react";
 import { layoutOf, type Design, whyNotRun } from "@/lib/design";
@@ -110,6 +111,7 @@ function Architecture({ pair, set, topology, positions, workload, examples, side
       {arm.topology.nodes.map(n => <p key={n.id}>{componentName(n)} · {n.kind}
         {n.database && " · " + String(n.database.replicas) + " read replicas"}
         {n.service && " · " + String(n.service.instances) + " workers"}
+        {n.queue && " · buffer " + String(n.queue.capacity) + " · max in flight " + String(n.queue.maxInFlight)}
         {n.cache && " · " + String(n.cache.hitRatio * 100) + "% hits"}</p>)}
       {!examples && <p>Use canvas replaces this version and updates the shared traffic for both sides.</p>}
     </details>
@@ -390,6 +392,7 @@ function Output({ result, error, busy, pair }: Readonly<Pick<ReturnType<typeof u
           </div>
           {result && <p>{result.a.total.arrivals.toLocaleString("en-US")} arrivals per design · Seed {result.pair.workload.seed}</p>}
         </div>
+        {result && <><QueueResults side="A" queues={result.a.queues} /><QueueResults side="B" queues={result.b.queues} /></>}
         {error && <p role="alert">{error}</p>}
         {busy && <p role="status">Replaying the shared workload…</p>}
         {result && result.pair !== pair && !busy && <p className="rp-changed" role="status">Showing the previous run. Run the comparison to apply changes.</p>}

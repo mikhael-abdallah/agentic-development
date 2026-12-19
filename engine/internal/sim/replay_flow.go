@@ -18,6 +18,7 @@ type waiter struct {
 }
 
 type pool struct {
+	buffered         int
 	waiting          float64
 	rejected         int
 	last             time.Duration
@@ -81,6 +82,10 @@ func (r *replay) setup(t model.Topology) {
 		if st.algorithm.Valid() && r.plan.Policy.Balance == "hash" {
 			r.rings[id] = ring(st.next)
 		}
+		if st.broker != nil {
+			r.trackBroker(id, st.broker)
+			continue
+		}
 		if st.pool == 0 {
 			continue
 		}
@@ -123,6 +128,10 @@ func (r *replay) enter(id string, a attempt, done func(bool)) {
 	st := r.stations[id]
 	if r.measuring() {
 		r.result.Calls[id]++
+	}
+	if st.broker != nil {
+		r.publishMessage(st, a, done)
+		return
 	}
 	if st.pool == 0 {
 		r.stage(a, id, "service")

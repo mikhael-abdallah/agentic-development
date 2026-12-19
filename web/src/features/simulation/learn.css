@@ -26,7 +26,7 @@
 }
 .learn-path::before { content:""; position:absolute; top:calc(1.25rem + 30px); left:10%; width:80%; border-top:2px dashed #5c6475; z-index:-1 }
 .learn-path button {
-  width:20%; display:flex; flex-direction:column; gap:.8rem; align-items:center;
+  width:16.666%; min-width:0; overflow-wrap:anywhere; display:flex; flex-direction:column; gap:.8rem; align-items:center;
   color:#c3c9d5; font-size:.84rem; line-height:1.25; font-weight:550; border-radius:.5rem;
 }
 .learn-path svg {
@@ -95,7 +95,9 @@
 }
 @media(max-width:39rem) {
   .learn-grid { grid-template-columns:minmax(0,1fr) }
-  .learn-path button { font-size:.73rem }
+  .learn-path { flex-wrap:wrap; row-gap:1rem }
+  .learn-path button { width:33.333%; font-size:.8rem }
+  .learn-path::before { display:none }
   .learn-path svg { width:43px; height:43px; padding:10px; border-radius:.8rem }
   .learn-path::before { top:calc(.8rem + 21px) }
   .learn-results table { font-size:.8rem }

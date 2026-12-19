@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   CACHE_FIELDS,
+  QUEUE_FIELDS,
   DATABASE_FIELDS,
   LOAD_BALANCER_FIELDS,
   SERVICE_FIELDS,
@@ -11,6 +12,7 @@ import { DEFAULT_PARAMS, PARAMS_KEY, type ParamsKey } from "@/lib/topology";
 const EDITORS = new Map<ParamsKey, { fields: number; params: object }>([
   ["loadBalancer", { fields: LOAD_BALANCER_FIELDS.length, params: DEFAULT_PARAMS.loadBalancer }],
   ["service", { fields: SERVICE_FIELDS.length, params: DEFAULT_PARAMS.service }],
+  ["queue", { fields: QUEUE_FIELDS.length, params: DEFAULT_PARAMS.queue }],
   ["cache", { fields: CACHE_FIELDS.length, params: DEFAULT_PARAMS.cache }],
   ["database", { fields: DATABASE_FIELDS.length, params: DEFAULT_PARAMS.database }],
 ]);

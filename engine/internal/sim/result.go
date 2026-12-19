@@ -9,6 +9,7 @@ import "time"
 // requests then wait behind — but they are not counted, because including
 // them would report the emptier system the run started with.
 type Result struct {
+	Queues map[string]QueueStats
 	// Arrived is how many requests entered the system.
 	Arrived int
 	// Completed is how many made it out. It can lag Arrived at the end of a

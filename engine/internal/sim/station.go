@@ -18,7 +18,8 @@ import (
 // the constructors below the only place in the engine that has to know what a
 // NodeKind is.
 type station struct {
-	id string
+	broker *broker
+	id     string
 	// Hash once during replay setup, outside the per-request path.
 	replayHash uint64
 	// next is where a served request goes. Empty means it completes here.
@@ -127,6 +128,8 @@ func newStation(n model.Node, downstream []string, hops map[string]model.Millis)
 		return newBalancer(n, downstream, hopCosts(hops))
 	case model.KindService:
 		return newService(n, downstream, hopCosts(hops))
+	case model.KindQueue:
+		return newBroker(n, downstream, hopCosts(hops))
 	case model.KindCache:
 		return newCache(n, downstream, hopCosts(hops))
 	case model.KindDatabase:

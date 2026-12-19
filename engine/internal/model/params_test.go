@@ -27,8 +27,8 @@ func TestMillisConvertsToDuration(t *testing.T) {
 func TestKindsAreValid(t *testing.T) {
 	t.Parallel()
 	kinds := model.Kinds()
-	if len(kinds) != 5 {
-		t.Errorf("Kinds() returned %d kinds, want 5 — teach sim the new one too", len(kinds))
+	if len(kinds) != 6 {
+		t.Errorf("Kinds() returned %d kinds, want 6 — teach sim the new one too", len(kinds))
 	}
 	for _, k := range kinds {
 		if !k.Valid() {

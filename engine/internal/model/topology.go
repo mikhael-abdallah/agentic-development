@@ -19,6 +19,7 @@ type Node struct {
 
 	LoadBalancer *LoadBalancerParams `json:"loadBalancer,omitempty"`
 	Service      *ServiceParams      `json:"service,omitempty"`
+	Queue        *QueueParams        `json:"queue,omitempty"`
 	Cache        *CacheParams        `json:"cache,omitempty"`
 	Database     *DatabaseParams     `json:"database,omitempty"`
 }
@@ -144,6 +145,7 @@ func (n Node) paramBlocks() []paramBlock {
 	return []paramBlock{
 		{KindLoadBalancer, n.LoadBalancer != nil},
 		{KindService, n.Service != nil},
+		{KindQueue, n.Queue != nil},
 		{KindCache, n.Cache != nil},
 		{KindDatabase, n.Database != nil},
 	}
@@ -181,6 +183,8 @@ func (n Node) validate() error {
 		return n.LoadBalancer.validate()
 	case KindService:
 		return n.Service.validate()
+	case KindQueue:
+		return n.Queue.validate()
 	case KindCache:
 		return n.Cache.validate()
 	case KindDatabase:

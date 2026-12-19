@@ -47,19 +47,20 @@ type Frame struct {
 }
 
 type Report struct {
-	P99Request uint64         `json:"p99Request,omitempty"`
-	Trace      *Trace         `json:"trace,omitempty"`
-	Cohort     *Cohort        `json:"cohort,omitempty"`
-	Frames     []Frame        `json:"frames"`
-	Total      Frame          `json:"total"`
-	Attempts   int            `json:"attempts"`
-	Hedges     int            `json:"hedges"`
-	Retries    int            `json:"retries"`
-	Blocked    int            `json:"blocked"`
-	Shed       int            `json:"shed"`
-	Misses     int            `json:"misses"`
-	Joined     int            `json:"joined"`
-	Calls      map[string]int `json:"calls"`
+	Queues     map[string]QueueStats `json:"queues,omitempty"`
+	P99Request uint64                `json:"p99Request,omitempty"`
+	Trace      *Trace                `json:"trace,omitempty"`
+	Cohort     *Cohort               `json:"cohort,omitempty"`
+	Frames     []Frame               `json:"frames"`
+	Total      Frame                 `json:"total"`
+	Attempts   int                   `json:"attempts"`
+	Hedges     int                   `json:"hedges"`
+	Retries    int                   `json:"retries"`
+	Blocked    int                   `json:"blocked"`
+	Shed       int                   `json:"shed"`
+	Misses     int                   `json:"misses"`
+	Joined     int                   `json:"joined"`
+	Calls      map[string]int        `json:"calls"`
 }
 
 type replay struct {
@@ -208,6 +209,7 @@ func (r *replay) runReplay() (Report, error) {
 		}
 		r.result.Total.Util = max(r.result.Total.Util, 100*sum/float64(r.horizon-r.measureFrom))
 	}
+	r.result.Queues = r.queueStats()
 	r.aggregate()
 	r.finishCohort()
 	r.selectTail()
@@ -268,7 +270,7 @@ func (r *replay) observe(s *pool, until time.Duration) {
 		s.busy[i] += weight * float64(s.active) / float64(s.capacity)
 		f := &r.result.Frames[i]
 		f.Util = max(f.Util, s.busy[i]*100)
-		queued := weight * float64(len(s.local)+len(s.reads))
+		queued := weight * float64(len(s.local)+len(s.reads)+s.buffered)
 		s.waiting += queued
 		f.Queue += queued
 		at = end

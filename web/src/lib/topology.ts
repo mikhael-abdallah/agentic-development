@@ -12,7 +12,7 @@
  * refuses unknown fields but says nothing about ones this side forgot to send.
  */
 
-export const NODE_KINDS = ["client", "loadBalancer", "service", "cache", "database"] as const;
+export const NODE_KINDS = ["client", "loadBalancer", "service", "queue", "cache", "database"] as const;
 export type NodeKind = (typeof NODE_KINDS)[number];
 
 export const ALGORITHMS = ["roundRobin", "leastConnections", "random"] as const;
@@ -76,6 +76,8 @@ export interface ServiceParams {
    */
   endpoints?: Endpoint[];
 }
+
+export interface QueueParams { capacity: number; maxInFlight: number }
 
 export interface CacheParams {
   hitRatio: number;
@@ -157,6 +159,7 @@ export interface DesignNode {
   label?: string;
   loadBalancer?: LoadBalancerParams;
   service?: ServiceParams;
+  queue?: QueueParams;
   cache?: CacheParams;
   database?: DatabaseParams;
 }
@@ -261,7 +264,8 @@ function callsOf(kind: NodeKind): readonly NodeKind[] {
     case "loadBalancer":
       return ["loadBalancer", "service"];
     case "service":
-      return ["loadBalancer", "service", "cache", "database"];
+      return ["loadBalancer", "service", "queue", "cache", "database"];
+    case "queue": return ["service"];
     case "cache":
       return ["cache", "database"];
     case "database":
@@ -282,6 +286,7 @@ export function whyNotCall(from: NodeKind, to: NodeKind): string | null {
   if (from === "loadBalancer") {
     return "A load balancer spreads requests over servers, not over storage. Point it at a service, and let the service read.";
   }
+  if (from === "queue") return "Connect the queue to a service that consumes its messages.";
   if (from === "cache") {
     return "A cache answers what it holds and falls through to what is behind it. Behind it is a store, not a caller.";
   }
@@ -328,7 +333,7 @@ export function whyNotSend(from: DesignNode, to: DesignNode): string | null {
 
 /** Which parameter key a kind carries. A client carries none: the load it
  *  offers is the workload, not a property of the component. */
-export type ParamsKey = "loadBalancer" | "service" | "cache" | "database";
+export type ParamsKey = "loadBalancer" | "service" | "queue" | "cache" | "database";
 
 /**
  * Every field of T, exactly.
@@ -344,6 +349,7 @@ export const PARAMS_KEY = {
   client: null,
   loadBalancer: "loadBalancer",
   service: "service",
+  queue: "queue",
   cache: "cache",
   database: "database",
 } as const satisfies Record<NodeKind, ParamsKey | null>;
@@ -351,6 +357,7 @@ export const PARAMS_KEY = {
 export const PARAM_FIELDS = {
   loadBalancer: { algorithm: true, overheadMs: true },
   service: { instances: true, meanServiceMs: true, queueCapacity: true, endpoints: true },
+  queue: { capacity: true, maxInFlight: true },
   cache: { hitRatio: true, hitLatencyMs: true, writePolicy: true },
   database: {
     replicas: true,
@@ -364,6 +371,7 @@ export const PARAM_FIELDS = {
 } satisfies {
   loadBalancer: Fields<LoadBalancerParams>;
   service: Fields<Required<ServiceParams>>;
+  queue: Fields<QueueParams>;
   cache: Fields<CacheParams>;
   database: Fields<Required<DatabaseParams>>;
 };
@@ -374,6 +382,7 @@ export const NODE_FIELDS = {
   label: true,
   loadBalancer: true,
   service: true,
+  queue: true,
   cache: true,
   database: true,
 } satisfies Fields<Required<DesignNode>>;
@@ -465,11 +474,13 @@ export const DEFAULT_PARAMS = {
   // a balancer in front at the moment a second is added is the lesson in the
   // right order; being told it before there is anything to balance is a wall.
   service: { instances: 1, meanServiceMs: 2, queueCapacity: 500 },
+  queue: { capacity: 100, maxInFlight: 2 },
   cache: { hitRatio: 0.85, hitLatencyMs: 0.5, writePolicy: "writeThrough" },
   database: { replicas: 1, meanReadMs: 12, meanWriteMs: 30, poolSize: 2 },
 } satisfies Record<ParamsKey, unknown> & {
   loadBalancer: LoadBalancerParams;
   service: ServiceParams;
+  queue: QueueParams;
   cache: CacheParams;
   database: DatabaseParams;
 };
@@ -492,6 +503,7 @@ export function newNode(kind: NodeKind, id: string, label?: string): DesignNode 
       return { ...base, loadBalancer: { ...DEFAULT_PARAMS.loadBalancer } };
     case "service":
       return { ...base, service: { ...DEFAULT_PARAMS.service } };
+    case "queue": return { ...base, queue: { ...DEFAULT_PARAMS.queue } };
     case "cache":
       return { ...base, cache: { ...DEFAULT_PARAMS.cache } };
     case "database":

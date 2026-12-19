@@ -18,6 +18,7 @@ export function kindLabel(kind: NodeKind): string {
       return "Load balancer";
     case "service":
       return "Service";
+    case "queue": return "Message queue";
     case "cache":
       return "Cache";
     case "database":
@@ -33,6 +34,7 @@ export function kindBlurb(kind: NodeKind): string {
       return "Spreads requests over everything it fans out to.";
     case "service":
       return "A pool of identical instances with a queue in front.";
+    case "queue": return "Accepts messages from a service and delivers them in order to a consumer pool.";
     case "cache":
       return "Answers a share of reads without going downstream.";
     case "database":
@@ -71,6 +73,7 @@ export function describeParams(node: DesignNode): string {
       return node.service === undefined
         ? ""
         : `${String(node.service.instances)} × ${formatLatency(node.service.meanServiceMs)}`;
+    case "queue": return node.queue ? String(node.queue.capacity) + " buffer · " + String(node.queue.maxInFlight) + " max in flight" : "";
     case "cache":
       return node.cache === undefined
         ? ""
@@ -124,6 +127,7 @@ export function edgeContract(from: DesignNode): string {
       return "its share of every request";
     case "service":
       return "every request";
+    case "queue": return "accepted messages, in FIFO order";
     case "cache":
       return from.cache?.writePolicy === "writeBack"
         ? "misses only — writes stop at the cache"

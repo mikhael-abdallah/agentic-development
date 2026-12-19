@@ -375,3 +375,16 @@ func fraction(name string, v float64) error {
 	}
 	return nil
 }
+
+// QueueParams bounds buffered messages and deliveries awaiting a worker response.
+type QueueParams struct {
+	Capacity int `json:"capacity"`
+	InFlight int `json:"maxInFlight"`
+}
+
+func (p QueueParams) validate() error {
+	if err := atLeastInt("capacity", p.Capacity, 1); err != nil {
+		return err
+	}
+	return atLeastInt("maxInFlight", p.InFlight, 1)
+}

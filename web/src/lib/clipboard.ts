@@ -287,6 +287,13 @@ function databaseOf(value: unknown): DatabaseParams | null {
   return { replicas, meanReadMs, meanWriteMs, poolSize, ...schema };
 }
 
+function queueOf(value: unknown): NonNullable<DesignNode["queue"]> | null {
+  const raw = fieldsOf(value);
+  const capacity = numberOf(raw?.get("capacity"));
+  const maxInFlight = numberOf(raw?.get("maxInFlight"));
+  return capacity === null || maxInFlight === null ? null : { capacity, maxInFlight };
+}
+
 /**
  * A component of the given kind, carrying the parameters that kind needs.
  *
@@ -307,6 +314,10 @@ function nodeOf(base: DesignNode, kind: NodeKind, fields: Map<string, unknown>):
     case "service": {
       const service = serviceOf(fields.get("service"));
       return service === null ? null : { ...base, service };
+    }
+    case "queue": {
+      const queue = queueOf(fields.get("queue"));
+      return queue === null ? null : { ...base, queue };
     }
     case "cache": {
       const cache = cacheOf(fields.get("cache"));

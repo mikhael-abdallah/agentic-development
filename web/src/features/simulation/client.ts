@@ -32,7 +32,12 @@ interface NodeStats {
  * shape prototype pollution takes. Converting once, here, keeps every reader
  * downstream from having to think about it.
  */
+export type Queues = Record<string, {
+  accepted: number; processed: number; failed: number; rejected: number; waiting: number; inFlight: number; peak: number;
+}>;
+
 export interface SimulationResult {
+  queues?: Queues;
   arrived: number;
   completed: number;
   dropped: number;
@@ -45,6 +50,7 @@ export interface SimulationResult {
 }
 
 interface SimulationBody {
+  queues?: Queues;
   arrived: number;
   completed: number;
   dropped: number;
@@ -136,6 +142,7 @@ export async function ask(path: string, init: RequestInit): Promise<unknown> {
 
 function resultOf(body: SimulationBody): SimulationResult {
   return {
+    ...(body.queues && { queues: body.queues }),
     arrived: body.arrived,
     completed: body.completed,
     dropped: body.dropped,

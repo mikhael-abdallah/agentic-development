@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 
-import type { SimulationResult } from "@/features/simulation/client";
+import type { Queues, SimulationResult } from "@/features/simulation/client";
 import type { Spread } from "@/features/simulation/spread";
 import { formatLatency, formatRate } from "@/lib/format";
 
@@ -90,6 +90,7 @@ export function Results({ result, spread }: ResultsProps) {
           ["Dropped", result.dropped.toLocaleString("en"), result.dropped > 0],
         ]}
       />
+      <QueueResults queues={result.queues} bottleneck={result.bottleneck} />
       <h3 className="results__heading">Latency</h3>
       <Figures
         className="results__latency"
@@ -124,4 +125,19 @@ export function Results({ result, spread }: ResultsProps) {
       </p>
     </div>
   );
+}
+
+export function QueueResults({ queues, side = "", bottleneck }: Readonly<{ queues: Queues | undefined; side?: string; bottleneck?: string }>) {
+  if (!queues) return null;
+  return <section aria-label={"Message delivery " + side}>
+    <h3 className="results__heading">Message delivery {side}</h3>
+    <p className="field__hint">On queued paths, client latency ends at acceptance. Counts include warmup and stop at the horizon. Delivery is attempted once. Broker fees are excluded.</p>
+    {Object.entries(queues).map(([id, q]) => <div key={id}>
+      <strong>{id}</strong>
+      {bottleneck === id && <p>Delivery slots are the bottleneck. Check worker capacity before raising max in flight.</p>}
+      <p>Accepted {q.accepted} · Rejected {q.rejected}</p>
+      <p>Processed {q.processed} · Failed {q.failed}</p>
+      <p>Waiting {q.waiting} · In flight {q.inFlight} · Peak waiting {q.peak}</p>
+    </div>)}
+  </section>;
 }
