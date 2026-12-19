@@ -139,14 +139,16 @@ function Diagram({ topology, marked }: Readonly<{ topology: Topology; marked: Se
 interface Props {
   pair: Pair;
   examples: boolean;
+  studying?: boolean;
   edit: ((side: "a" | "b") => void) | undefined;
 }
 
-export function Differences({ pair, examples, edit }: Readonly<Props>) {
+export function Differences({ pair, examples, edit, studying }: Readonly<Props>) {
   const { changes, marked } = differences(pair);
   const source = pair.forked ? "FORK" : "MY DESIGN";
+  const label = studying ? "CASE STUDY" : source;
   return <div className="rp-comparison">
-    <div className="rp-kicker">{examples ? "EXAMPLE" : source} · SHARED TRAFFIC</div>
+    <div className="rp-kicker">{examples ? "EXAMPLE" : label} · SHARED TRAFFIC</div>
     <div className="rp-pair">
       {(["a", "b"] as const).map(side => {
         const arm = side === "a" ? pair.a : pair.b;

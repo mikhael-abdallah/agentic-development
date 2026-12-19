@@ -4,7 +4,7 @@ import { encodeNode } from "@/lib/clipboard";
 import { demo } from "@/features/simulation/replay";
 import { newNode, type Topology } from "@/lib/topology";
 
-import Home from "./page";
+import Home from "./layout";
 
 /**
  * Load the design surface before any test waits for it.

@@ -20,7 +20,6 @@
 }
 .rp-switch button { flex:1; padding:.51rem .9rem; white-space:nowrap; background:none; color:#c1c4cf }
 .rp-switch button[aria-pressed=true] { background:#2c2e34; color:white; box-shadow:0 1px 4px #0004 }
-.rp-top .rp-switch button:last-child { color:var(--rp-gold) }
 .rp-lab { display:grid; grid-template-columns:20.5rem minmax(0,1fr); min-height:0; flex:1; font-size:.87rem }
 .rp-lab form,.rp-output { min-width:0; overflow-y:auto; scrollbar-color:#4c4e55 transparent; scrollbar-width:thin }
 .rp-lab form { background:#17181c; border-right:1px solid var(--rp-line) }
@@ -196,3 +195,16 @@
 .rp-top .transfer button { flex:initial }
 .rp-top .rp-switch { flex-wrap:wrap }
 .rp-top .rp-switch[hidden] { display:none }
+.rp-top .rp-switch a {
+  display:block; padding:.51rem .9rem; font-weight:550; text-decoration:none; color:#c1c4cf;
+  white-space:nowrap; border-radius:.44rem; font-size:.845rem; text-align:center; flex:1;
+}
+.rp-top .rp-switch a:hover { color:white }
+.rp-top .rp-switch a[aria-current] { background:#2c2e34; color:#efc16e }
+.rp-top .rp-switch button[aria-pressed=true] { color:#efc16e }
+.rp-source .rp-switch { flex-wrap:wrap }
+.rp-source .rp-switch button { flex-basis:auto }
+@media(max-width:44rem) {
+  .rp-top .rp-switch { max-width:100% }
+  .rp-top .rp-switch a,.rp-top .rp-switch button { padding-inline:.55rem }
+}

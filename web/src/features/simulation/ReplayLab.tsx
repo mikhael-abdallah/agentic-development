@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { StudyContext } from "./StudyContext";
 import { Activity, memo, type ComponentType, type PropsWithChildren, useEffect, useRef, useState } from "react";
 import { layoutOf, type Design, whyNotRun } from "@/lib/design";
 import type { Topology, Workload } from "@/lib/topology";
@@ -29,6 +32,7 @@ interface Props {
   positions?: Design["positions"];
   workload: Workload;
   editor?: ComponentType<VariantProps>;
+  lessons?: React.ReactNode;
 }
 
 function snapshot({ topology, positions }: Pick<Props, "topology" | "positions">): Design {
@@ -201,6 +205,8 @@ function useWorkspace(props: Props) {
   const [source, track] = useState<{ original: Pair; positions: Props["positions"] }>();
   const imported = useComparison();
   const [forked, focusFork] = useState<boolean>();
+  const lesson = useComparison();
+  const [studying, focusStudy] = useState<boolean>();
   const mine = useComparison();
   const samples = useComparison();
   const available = !whyNotRun(props.topology);
@@ -212,7 +218,18 @@ function useWorkspace(props: Props) {
     mine.set(original);
     void mine.run(original);
   }
+  function study(next?: Pair) {
+    if (next) {
+      lesson.replace(next);
+      void lesson.run(next);
+    }
+    focusStudy(true);
+  }
+  function leaveStudy() {
+    focusStudy(current => current === undefined ? undefined : false);
+  }
   function switchTo(example: boolean) {
+    leaveStudy();
     focusFork(current => current === undefined ? undefined : false);
     select(example);
     if (!example && available && (!source || (changed && mine.pair === source.original))) {
@@ -223,28 +240,33 @@ function useWorkspace(props: Props) {
     if (!next.result && !next.busy) void next.run(next.pair);
   }
   function fork(next?: Pair) {
+    leaveStudy();
     if (next) imported.replace({ ...next, forked: true });
     focusFork(true);
     select(false);
   }
-  const current = examples ? samples : mine;
+  const designs = examples ? samples : mine;
+  const current = forked ? imported : designs;
   return {
-    current: forked ? imported : current, resume: () => { if (!forked) switchTo(!available && !source); }, fork, forked, examples, switchTo, refresh, changed, available,
+    current: studying ? lesson : current,
+    resume: () => { if (!forked && !studying) switchTo(!available && !source); },
+    study, studying, fork, forked, examples: !studying && examples, switchTo, refresh, changed, available,
     canCompare: available || !!source,
   };
 }
 
 function Sources({ space }: Readonly<{ space: ReturnType<typeof useWorkspace> }>) {
-  const { examples, forked, canCompare, available, changed, switchTo, refresh } = space;
+  const { examples, forked, studying, canCompare, available, changed, switchTo, refresh } = space;
   return <div className="rp-section rp-source">
     <div className="rp-switch">
-      <button type="button" aria-pressed={!examples && !forked} disabled={!canCompare}
+      <button type="button" aria-pressed={!examples && !forked && !studying} disabled={!canCompare}
         onClick={() => { switchTo(false); }}>My design</button>
       <button type="button" aria-pressed={examples} onClick={() => { switchTo(true); }}>Examples</button>
-      {forked !== undefined && <button type="button" aria-pressed={forked} onClick={() => { space.fork(); }}>Fork</button>}
+      {forked !== undefined && <button type="button" aria-pressed={forked && !studying} onClick={() => { space.fork(); }}>Fork</button>}
+      {studying !== undefined && <button type="button" aria-pressed={studying} onClick={() => { space.study(); }}>Study</button>}
     </div>
     {!canCompare && <p>Connect a design on the canvas to compare your own versions.</p>}
-    {!examples && !forked && changed && <div className="rp-update">
+    {!studying && !examples && !forked && changed && <div className="rp-update">
       <p>The original design changed. Your comparison is preserved.</p>
       {available && <button className="rp-link" type="button" onClick={refresh}>Replace both from canvas</button>}
     </div>}
@@ -260,7 +282,42 @@ function capacityIssue(pair: Pair, side: "A" | "B") {
   return invalid({ ...pair, a, b, incident: steady });
 }
 
+interface HeaderProps {
+  current: ReturnType<typeof useComparison>;
+  editing: boolean;
+  learning: boolean;
+  open: boolean;
+  start: () => void;
+  design: () => void;
+  fork: (next: Pair) => void;
+}
+
+function WorkspaceHeader({ current, editing, learning, open, start, design, fork }: Readonly<HeaderProps>) {
+  return <header className="rp-top">
+      <h1><Mark />System Design Simulator</h1>
+      <div className="rp-switch" hidden={editing && !learning}>
+        <Transfer pair={{ ...current.pair, prices: current.prices.rates }} editing={editing || learning} visible={open && !learning} fork={fork} />
+        {learning && editing && <Link href="/">Resume editing A/B</Link>}
+        {learning && !editing && <>
+          <Link href="/" onNavigate={design}>Design</Link>
+          <Link href="/" onNavigate={start}>Compare A/B</Link>
+        </>}
+        {!learning && !editing && <><button type="button" aria-pressed={!open} onClick={design}>Design</button>
+        <button type="button" aria-pressed={open} onClick={start}>Compare A/B</button></>}
+        <Link href="/learn/" aria-current={learning ? "page" : undefined}>Learn</Link>
+      </div>
+    </header>;
+}
+
+function RunButton({ issue, busy }: Readonly<{ issue: string; busy: boolean }>) {
+  return <div className="rp-submit">
+          {issue && <p role="alert">{issue}</p>}
+          <button type="submit" disabled={busy || !!issue}>{busy ? "Simulating…" : "Run comparison"}</button>
+        </div>;
+}
+
 export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
+  const learning = /^\/learn(?:\/|$)/.test(usePathname());
   const [open, show] = useState(false);
   const [editing, edit] = useState<Side>();
   const [side, pick] = useState<Side>("a");
@@ -282,20 +339,17 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
     set({ ...pair, customTopology: true, [editing]: updated });
     finish();
   };
+  function study(next: Pair) {
+    finish();
+    space.study(next);
+    pick("a");
+    show(true);
+  }
   return <>
-    <header className="rp-top">
-      <h1><Mark />System Design Simulator</h1>
-      <div className="rp-switch" hidden={!!editing}>
-        <Transfer pair={{ ...pair, prices: current.prices.rates }} editing={!!editing} visible={open} fork={next => {
-          space.fork(next);
-          pick("a");
-          finish();
-          show(true);
-        }} />
-        {!editing && <><button type="button" aria-pressed={!open} onClick={() => { show(false); }}>Design</button>
-        <button type="button" aria-pressed={open} onClick={start}>Compare A/B</button></>}
-      </div>
-    </header>
+    <WorkspaceHeader current={current} editing={!!editing} learning={learning} open={open} start={start}
+      design={() => { show(false); }} fork={next => { space.fork(next); pick("a"); finish(); show(true); }} />
+    <StudyContext.Provider value={editing ? null : study}>{props.lessons}</StudyContext.Provider>
+    <Activity mode={learning ? "hidden" : "visible"}>
     <Activity mode={open ? "hidden" : "visible"}>{props.children}</Activity>
     {editing && Editor && <Editor initial={snapshot(arm)} workload={pair.workload}
       side={editing.toUpperCase()} cancel={finish} apply={apply} />}
@@ -304,14 +358,11 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
         <Sources space={space} />
         <LoadControls pair={pair} set={set} examples={examples} />
         <Architecture {...props} side={side} pick={pick} pair={pair} set={set} examples={examples} />
-        <div className="rp-submit">
-          {issue && <p role="alert">{issue}</p>}
-          <button type="submit" disabled={busy || !!issue}>{busy ? "Simulating…" : "Run comparison"}</button>
-        </div>
+        <RunButton issue={issue} busy={busy} />
       </form>
       <section className="rp-output" aria-label="Replay results" aria-busy={busy}>
         <ShortenerChallenge />
-        <Differences pair={pair} edit={Editor ? edit : undefined} examples={examples} />
+        <Differences pair={pair} edit={Editor ? edit : undefined} examples={examples} studying={space.studying} />
         <CapacityPanel pair={pair} disabled={busy} issueFor={variant => capacityIssue(pair, variant)} accept={set} />
         <ReplicationLab pair={pair} />
         <ArchitectureReview pair={pair} rates={current.prices.rates} disabled={busy} accept={set} />
@@ -320,6 +371,7 @@ export function ReplayLab(props: Readonly<PropsWithChildren<Props>>) {
         </PriceContext.Provider>
       </section>
     </div>}
+    </Activity>
   </>;
 }
 
