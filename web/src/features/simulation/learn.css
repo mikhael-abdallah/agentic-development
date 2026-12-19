@@ -101,3 +101,23 @@
   .learn-results table { font-size:.8rem }
   .learn-toggle button { font-size:.8rem }
 }
+.learn-columns.traffic { margin:0 0 2.4rem; padding-bottom:2.4rem; border-bottom:1px solid var(--rim) }
+.traffic-path { margin-top:1.4rem; display:grid; gap:.5rem; font-size:.95rem }
+.traffic select { color:var(--gold); background:#101114; border:1px solid #565963; border-radius:.4rem; padding:.35rem; font:inherit }
+.traffic label { display:block; margin-bottom:.45rem; font-size:.92rem }
+.traffic-loads { margin:1rem 0; font-size:.86rem }
+.traffic-loads :is(button,div) {
+  width:100%; display:grid; grid-template-columns:.7fr 1fr 1fr 1.35fr; text-align:right;
+  padding:.48rem .55rem; border:1px solid transparent; border-radius:.45rem;
+}
+.traffic-loads div { color:var(--soft); font-size:.8rem }
+.traffic-loads span:first-child { text-align:left }
+.traffic-loads button:hover { background:#272b35 }
+.traffic-loads button[aria-pressed=true] { border-color:var(--gold); background:#efc16e12 }
+.traffic-loads [data-result="B only"] { color:#65e2ba }
+.traffic-loads [data-result="Neither"] { color:#ffa090 }
+.traffic b { color:var(--gold) }
+@media(max-width:39rem) {
+  .traffic-loads,.traffic-loads div { font-size:.75rem }
+  .traffic label { font-size:.8rem }
+}

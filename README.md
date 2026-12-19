@@ -10,8 +10,13 @@ and Next.js editor. No account or installation is required for the demo.
 
 ## Learn from a replay
 
-Open [Learn](https://simulator.mikhaelabdallah.com.br/learn/) and select a component
-to follow a request from client to database. Each of the six case studies
+Open [Learn](https://simulator.mikhaelabdallah.com.br/learn/) and compare one database with three shards, add a cache, or increase API
+workers under steady traffic. Pick a latency goal and select one of seven
+loads from 30 to 500 requests/s. The first qualifying sample depends on
+the workload and seed. Check unfinished work and test nearby rates before
+choosing a design. These runs use engine 0cd50fd.
+
+The component guide follows a request from client to database. Each of the six additional case studies
 changes one decision across two operating conditions. Try
 [hedged reads](https://simulator.mikhaelabdallah.com.br/learn/hedged-reads/)
 at 240 and 600 requests/s to see the cost of duplicating a slow request.
