@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   // one origin, which is what lets the client ask for /simulate with no CORS
   // policy to keep in step.
   output: "export",
+  // engined serves directory indexes directly, including deep links to Learn.
+  trailingSlash: true,
 };
 
 export default nextConfig;

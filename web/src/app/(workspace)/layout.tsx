@@ -79,7 +79,7 @@ function VariantEditor({ initial, side, workload, cancel, apply }: Readonly<Vari
   </section>;
 }
 
-export default function Home() {
+export default function Workspace({ children }: Readonly<{ children?: ReactNode }>) {
   const controller = useDesign();
   // The load, here rather than in the panel that draws it, because the library
   // beside that panel can replace it: a preset states the traffic it was
@@ -89,7 +89,7 @@ export default function Home() {
   return (
     <main className="workspace">
       <ReplayLab topology={controller.design.topology} positions={controller.design.positions}
-        workload={workload} editor={VariantEditor}>
+        workload={workload} editor={VariantEditor} lessons={children}>
         <Editor controller={controller} workload={workload}>
           <div className="workspace__side">
             <SimulationPanel

@@ -8,6 +8,19 @@ and Next.js editor. No account or installation is required for the demo.
 
 ![URL shortener under a tenfold spike. Four redirect instances reach 1,134 ms p99 and eight reach 609 ms.](docs/replay.svg)
 
+## Learn from a replay
+
+Open [Learn](https://simulator.mikhaelabdallah.com.br/learn/) and select a component
+to follow a request from client to database. Each of the six case studies
+changes one decision across two operating conditions. Try
+[hedged reads](https://simulator.mikhaelabdallah.com.br/learn/hedged-reads/)
+at 240 and 600 requests/s to see the cost of duplicating a slow request.
+
+The reference plots use the Go engine at revision b381174, seed 42, 20 s
+and no warmup. Choose **Run in Compare A/B** to rerun the selected condition
+on the current engine. It opens in **Study**, leaving your canvas, example
+and imported fork intact. Repeat with another seed before generalizing.
+
 ## Try one change
 
 1. In **Design**, load **URL shortener** under **Start from**. Keep the preset
