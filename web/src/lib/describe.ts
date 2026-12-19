@@ -73,7 +73,7 @@ export function describeParams(node: DesignNode): string {
       return node.service === undefined
         ? ""
         : `${String(node.service.instances)} × ${formatLatency(node.service.meanServiceMs)}`;
-    case "queue": return node.queue ? String(node.queue.capacity) + " waiting · " + String(node.queue.maxInFlight) + " in flight" : "";
+    case "queue": return node.queue ? String(node.queue.capacity) + " buffer · " + String(node.queue.maxInFlight) + " max in flight" : "";
     case "cache":
       return node.cache === undefined
         ? ""
