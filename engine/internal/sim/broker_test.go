@@ -72,3 +72,25 @@ func TestQueueValidation(t *testing.T) {
 		t.Fatal("missing consumer")
 	}
 }
+
+func TestScalingConsumers(t *testing.T) {
+	t.Parallel()
+	s := webhooks(t)
+	s.Workload.RateRPS = 120
+	s.Topology.Nodes[2].Queue.InFlight = 4
+	s.Topology.Nodes[3].Service.Instances = 4
+	result, err := sim.Run(s.Topology, s.Workload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := result.Queues["jobs"]
+	t.Logf("design: %+v", q)
+	p := sim.Plan{Incident: "none", End: 100, Policy: sim.Policy{Shards: 1}}
+	r := replayOf(t, s.Topology, s.Workload, p).Queues["jobs"]
+	t.Logf("replay: %+v", r)
+	for _, stats := range []sim.QueueStats{q, r} {
+		if stats.Accepted == 0 || stats.Processed == 0 || stats.Rejected != 0 || stats.Peak >= 100 {
+			t.Fatalf("expected headroom after scaling workers: %+v", stats)
+		}
+	}
+}

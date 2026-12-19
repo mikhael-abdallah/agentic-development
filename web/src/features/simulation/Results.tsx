@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 
-import type { SimulationResult } from "@/features/simulation/client";
+import type { Queues, SimulationResult } from "@/features/simulation/client";
 import type { Spread } from "@/features/simulation/spread";
 import { formatLatency, formatRate } from "@/lib/format";
 
@@ -105,7 +105,7 @@ export function Results({ result, spread }: ResultsProps) {
       {spread === null ? null : <Luck spread={spread} />}
       <h3 className="results__heading">Components</h3>
       <ul className="results__nodes">
-        {[...result.nodes.entries()].map(([id, stats]) => (
+        {[...result.nodes.entries()].filter(([id]) => !Object.hasOwn(result.queues ?? {}, id)).map(([id, stats]) => (
           <li key={id} className="results__node" data-bottleneck={id === result.bottleneck}>
             <span className="results__node-id">{id}</span>
             {/* The one place on this page where a number is worth seeing as a
@@ -127,11 +127,11 @@ export function Results({ result, spread }: ResultsProps) {
   );
 }
 
-export function QueueResults({ queues, side = "" }: Readonly<{ queues: import("./client").Queues | undefined; side?: string }>) {
+export function QueueResults({ queues, side = "" }: Readonly<{ queues: Queues | undefined; side?: string }>) {
   if (!queues) return null;
   return <section aria-label={"Message delivery " + side}>
-    <h3>Message delivery {side}</h3>
-    <p>Client latency ends at acceptance. Counts include warmup and stop at the horizon. Delivery is attempted once. Broker fees are excluded.</p>
+    <h3 className="results__heading">Message delivery {side}</h3>
+    <p className="field__hint">On queued paths, client latency ends at acceptance. Counts include warmup and stop at the horizon. Delivery is attempted once. Broker fees are excluded.</p>
     {Object.entries(queues).map(([id, q]) => <div key={id}>
       <strong>{id}</strong>
       <p>Accepted {q.accepted} · Rejected {q.rejected}</p>

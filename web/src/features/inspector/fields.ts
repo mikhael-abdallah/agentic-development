@@ -142,8 +142,8 @@ export const SCAN_FIELDS: NumberField<DatabaseParams>[] = [
 ];
 
 export const QUEUE_FIELDS: NumberField<QueueParams>[] = [
-        { label: "Buffer capacity", hint: "Waiting messages. A full buffer rejects new publishes.",
-          min: 1, max: 100000, step: 1, unit: "", get: p => p.capacity, set: (p, capacity) => ({ ...p, capacity }) },
-        { label: "Max in flight", hint: "Concurrent deliveries until consumer completion. Match this to the worker count.",
-          min: 1, max: 10000, step: 1, unit: "", get: p => p.maxInFlight, set: (p, maxInFlight) => ({ ...p, maxInFlight }) },
-      ];
+  { label: "Buffer capacity", hint: "Waiting messages. A full buffer rejects new publishes.",
+    min: 1, max: 100000, step: 1, unit: "", get: p => p.capacity, set: (p, capacity) => ({ ...p, capacity }) },
+  { label: "Max in flight", hint: "Concurrent deliveries until consumer completion. Match this to the worker count.",
+    min: 1, max: 10000, step: 1, unit: "", get: p => p.maxInFlight, set: (p, maxInFlight) => ({ ...p, maxInFlight }) },
+];
