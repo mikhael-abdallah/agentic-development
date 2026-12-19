@@ -18,6 +18,7 @@ type waiter struct {
 }
 
 type pool struct {
+	buffered         int
 	waiting          float64
 	rejected         int
 	last             time.Duration
@@ -80,6 +81,9 @@ func (r *replay) setup(t model.Topology) {
 		st.replayHash = address(id)
 		if st.algorithm.Valid() && r.plan.Policy.Balance == "hash" {
 			r.rings[id] = ring(st.next)
+		}
+		if st.broker != nil {
+			r.trackBroker(id, st.broker)
 		}
 		if st.pool == 0 {
 			continue

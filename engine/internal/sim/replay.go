@@ -270,7 +270,7 @@ func (r *replay) observe(s *pool, until time.Duration) {
 		s.busy[i] += weight * float64(s.active) / float64(s.capacity)
 		f := &r.result.Frames[i]
 		f.Util = max(f.Util, s.busy[i]*100)
-		queued := weight * float64(len(s.local)+len(s.reads))
+		queued := weight * float64(len(s.local)+len(s.reads)+s.buffered)
 		s.waiting += queued
 		f.Queue += queued
 		at = end

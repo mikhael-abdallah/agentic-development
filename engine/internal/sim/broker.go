@@ -20,6 +20,7 @@ type QueueStats struct {
 }
 
 type broker struct {
+	update  func()
 	limits  model.QueueParams
 	active  int
 	pending []func()
@@ -74,6 +75,9 @@ func (b *broker) offer(e *engine, dispatch func(func(bool))) bool {
 }
 
 func (b *broker) observe(e *engine) {
+	if b.update != nil {
+		b.update()
+	}
 	if e.clock < e.horizon {
 		b.stats.Waiting = len(b.pending)
 		b.stats.InFlight = b.active
@@ -132,5 +136,21 @@ func (r *replay) publishMessage(st *station, a attempt, done func(bool)) {
 		msg := attempt{root: &root{op: a.op, id: a.id, at: r.clock}, number: a.number}
 		r.forward(st, msg, ack)
 	})
+	if !accepted && r.measuring() {
+		r.pools[st.id][0].rejected++
+	}
 	done(accepted)
+}
+
+// Integrate the previous depth and occupied delivery slots before taking
+// the next snapshot. The replay closes this pool at the same horizon as workers.
+func (r *replay) trackBroker(id string, b *broker) {
+	s := &pool{capacity: b.limits.InFlight}
+	r.pools[id] = []*pool{s}
+	r.ordered = append(r.ordered, s)
+	b.update = func() {
+		r.observe(s, r.clock)
+		s.active = b.active
+		s.buffered = len(b.pending)
+	}
 }

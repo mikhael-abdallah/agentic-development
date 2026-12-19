@@ -94,3 +94,19 @@ func TestScalingConsumers(t *testing.T) {
 		}
 	}
 }
+
+func TestBacklogGrowthWithoutRejections(t *testing.T) {
+	t.Parallel()
+	s := webhooks(t)
+	s.Workload.RateRPS = 120
+	s.Topology.Nodes[2].Queue.Capacity = 10000
+	p := sim.Plan{Incident: "none", End: 100, Policy: sim.Policy{Shards: 1}}
+	report := replayOf(t, s.Topology, s.Workload, p)
+	var growth float64
+	for i := 20; i < 30; i++ {
+		growth += (report.Frames[i+10].Queue - report.Frames[i].Queue) / 10
+	}
+	if report.Total.Failed != 0 || report.Total.Queue < 50 || growth < 20 {
+		t.Fatalf("hidden backlog: mean %.1f, growth %.1f, failures %d", report.Total.Queue, growth, report.Total.Failed)
+	}
+}
