@@ -38,7 +38,7 @@ function Loads({ change, limit, row, select }: Readonly<{
       const [a, b] = item.read(change);
       const result = outcome(item, change, limit);
       return <button type="button" key={item.rate}
-        aria-label={`${item.rate} req/s, p99 A ${a[0]} ms, B ${b[0]} ms. Meets goal: ${result}`}
+        aria-label={`${String(item.rate)} req/s, p99 A ${String(a[0])} ms, B ${String(b[0])} ms. Meets goal: ${result}`}
         aria-pressed={row === item} onClick={() => { select(item); }}>
         <span>{item.rate}</span><span>{a[0]}</span><span>{b[0]}</span>
         <span data-result={result}>{result}</span>
