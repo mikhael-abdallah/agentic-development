@@ -28,7 +28,8 @@ function difference(a: Reading, b: Reading, extra: number) {
   const delta = a[0] - b[0];
   const cost = extra === 0 ? "the same monthly cost" : usd.format(extra) + " more per month";
   if (!a[2] || !b[2]) return "No comparable p99. B has " + cost + ".";
-  const latency = delta === 0 ? "unchanged" : ms.format(Math.abs(delta)) + " ms " + (delta > 0 ? "lower" : "higher");
+  const direction = delta > 0 ? "lower" : "higher";
+  const latency = delta === 0 ? "unchanged" : ms.format(Math.abs(delta)) + " ms " + direction;
   return "With B, p99 is " + latency + " at " + cost + ".";
 }
 
