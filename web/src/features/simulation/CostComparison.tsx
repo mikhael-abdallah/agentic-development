@@ -1,7 +1,7 @@
 import { RdsReference } from "./RdsReference";
 import { useContext, useState } from "react";
 import { PriceContext, remember, usePrices, validRates } from "./prices";
-import { estimate, exampleRates, units, type Rates } from "./cost";
+import { estimate, exampleRates, numericRates, units, type Rates } from "./cost";
 import type { Pair, Report } from "./replay";
 import "./cost.css";
 
@@ -70,11 +70,13 @@ export function CostComparison(inputs: Readonly<Comparison>) {
     <p>Prices in USD. The xlarge tier uses twice the base DB hourly rate. Change the shared assumptions for the displayed run.
       The monthly volume and outbound data are independent of the short replay.</p>
     <div className="cost-fields">
-      {Object.entries(rates).map(([key, value]) => <label key={key}>{labels.get(key)}
+      {Object.entries(numericRates(rates)).map(([key, value]) => <label key={key}>{labels.get(key)}
         <input type="number" min="0" step="any" value={Number.isFinite(value) ? value : ""}
           onChange={e => { message(undefined); change({ ...rates, [key]: e.target.valueAsNumber }); }} />
       </label>)}
     </div>
+    {rates.transfer === exampleRates.transfer && <label><input type="checkbox" checked={rates.tiered ?? false}
+      onChange={e => { change({ ...rates, tiered: e.target.checked }); }} /> Apply AWS egress volume tiers</label>}
     <button type="button" onClick={() => { message(undefined); change(exampleRates); }}>Reset AWS rates</button>
     <button type="button" disabled={!valid} onClick={() => { message({ saved: rates, text: remember(rates) }); }}>Use as browser default</button>
     {note?.saved === rates && <p role="status">{note.text}</p>}

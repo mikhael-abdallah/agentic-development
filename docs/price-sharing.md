@@ -35,7 +35,7 @@ outside this estimate. Editing the price tier in A/B changes billing only.
 ## AWS component prices
 
 The December 2026 US East (N. Virginia) price lists linked in Learn provide
-unit prices. Resource sizing, hours, traffic and data volumes are editable
+unit prices. Resource sizing, hours, traffic and data volumes are
 scenario assumptions. Existing saved prices take precedence until reset.
 
 | Component | Reference | Default USD |
@@ -48,7 +48,9 @@ scenario assumptions. Existing saved prices take precedence until reset.
 
 The default egress estimate uses 150 billable GB (250 GB less 100 GB available).
 The next 40 TB, next 100 TB and remaining traffic cost $0.085, $0.07 and
-$0.05 per GB respectively. Overriding the unit price uses a flat rate.
+$0.05 per GB respectively. Changing the unit price uses a flat rate.
+Legacy price cards without the optional tiered flag keep their flat rate
+even at $0.09 per GB. Enable AWS egress volume tiers at that rate to opt in.
 
 ### Amazon SQS FIFO
 

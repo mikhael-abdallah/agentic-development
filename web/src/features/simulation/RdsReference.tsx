@@ -15,7 +15,7 @@ function description(rates: Rates) {
   const defaults = new Map(Object.entries(exampleRates));
   const prices = new Set(["service", "balancer", "cache", "transfer", "requests"]);
   const custom = Object.entries(rates).some(([k, v]) => prices.has(k) && defaults.get(k) !== v);
-  return custom ? "Custom rates in use." : "AWS On-Demand rates.";
+  return custom || !rates.tiered ? "Custom rates in use." : "AWS On-Demand rates.";
 }
 
 export function RdsReference({ rates }: Readonly<{ rates: Rates }>) {
@@ -30,7 +30,7 @@ export function RdsReference({ rates }: Readonly<{ rates: Rates }>) {
         <li>ElastiCache for Valkey · one cache.t4g.small node at $0.0256/hour per cache.</li>
         <li>RDS PostgreSQL Single-AZ · db.m6g.large (2 vCPUs, 8 GiB) at $0.159/hour or db.m6g.xlarge (4 vCPUs, 16 GiB) at $0.318/hour. gp3 costs $0.115/GB per month per instance.</li>
         <li>SQS FIFO · first million requests free across all queues in one design. Then $0.50/million up to 100 billion, $0.40 up to 200 billion and $0.35 above that.</li>
-        <li>Internet egress · enter GB after any shared free allowance. Default 150 billable GB assumes 250 GB sent and 100 GB free. Rates per GB drop from $0.09 to $0.085, $0.07 and $0.05 at 10, 50 and 150 TB. Custom rates are flat.</li>
+        <li>Internet egress · enter GB after any shared free allowance. Default 150 billable GB assumes 250 GB sent and 100 GB free. Rates per GB drop from $0.09 to $0.085, $0.07 and $0.05 at 10, 50 and 150 TB. Other rates and legacy cards use flat pricing unless AWS tiers are enabled at $0.09/GB.</li>
       </ul>
       <p>Client traffic has no default API fee. Each shard uses a separate instance. Excludes backups, extra IOPS, public IPv4, cross-zone traffic, discounts and tax. Benchmark your queries before choosing a tier.</p>
       <a href="https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.DBInstanceClass.Summary.html">RDS specifications</a>

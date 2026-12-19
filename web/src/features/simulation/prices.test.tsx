@@ -56,3 +56,17 @@ it("only confirms a save for the price card that was saved", () => {
   expect(screen.queryByText(/Saved for the next visit/)).toBeNull();
   expect(screen.getByLabelText("Hours / month")).toHaveProperty("value","200");
 });
+
+it("keeps legacy $0.09 transfer flat until AWS volume tiers are enabled", () => {
+  const pair = demo();
+  pair.prices = { ...exampleRates, outbound: 20480, transfer: 0.09 };
+  delete pair.prices.tiered;
+  const saved = readExperiment(writeExperiment(pair, "old")).pair.prices;
+  if (!saved) throw new Error("missing price book");
+  expect(validRates({ ...saved, tiered: 1 })).toBe(false);
+  remember(saved);
+  render(<CostComparison pair={pair} a={trial} b={trial}/>);
+  expect(screen.getAllByText("$1,843.20")).toHaveLength(2);
+  fireEvent.click(screen.getByLabelText("Apply AWS egress volume tiers"));
+  expect(screen.getAllByText("$1,792.00")).toHaveLength(2);
+});
