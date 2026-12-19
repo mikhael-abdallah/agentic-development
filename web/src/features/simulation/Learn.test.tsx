@@ -190,3 +190,13 @@ it("shows the downside of hedging even when the provisioned monthly price is unc
   expect(screen.getByText(/higher at the same monthly cost/)).toBeDefined();
   expect(screen.getByText(/1364 more requests/)).toBeDefined();
 });
+
+it("subtracts displayed prices when an hourly rate lands on half a cent", () => {
+  const rates = { ...exampleRates, hours: 1, service: 0.25, balancer: 0, cache: 0.005,
+    database: 0, storage: 0, transfer: 0, requests: 0 };
+  render(<PriceContext.Provider value={{ rates, change: vi.fn() }}><Learn /></PriceContext.Provider>);
+  fireEvent.click(screen.getByRole("button", { name: "Compare Cache" }));
+  expect(screen.getByText("$1.00/mo")).toBeDefined();
+  expect(screen.getByText("$1.01/mo")).toBeDefined();
+  expect(screen.getByText(/\$0.01 more per month/)).toBeDefined();
+});

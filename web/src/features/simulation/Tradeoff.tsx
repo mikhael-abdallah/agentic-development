@@ -6,6 +6,8 @@ import type { Pair } from "./replay";
 type Reading = readonly [p99: number, failed: number, completed: number, ...number[]];
 type Readings = readonly [Reading, Reading];
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+// Round at the same decimal boundary as the USD labels before subtracting.
+const dollars = new Intl.NumberFormat("en-US", { useGrouping: false, maximumFractionDigits: 2 });
 const ms = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
 export function outcome(readings: Readings, limit: number) {
@@ -48,7 +50,7 @@ export function Tradeoff({ pair, readings, limit, arrivals }: Readonly<{
   </div>;
   const left = monthly(pair.a, rates).total;
   const right = monthly(pair.b, rates).total;
-  const extra = (Math.round(right * 100) - Math.round(left * 100)) / 100;
+  const extra = Number(dollars.format(right)) - Number(dollars.format(left));
   const backlog = readings.some(([, failed, done]) => arrivals - failed - done > arrivals * 0.01);
   return <section className="learn-cost" aria-label="Latency and estimated monthly cost">
     <div className="learn-cost-pair">
