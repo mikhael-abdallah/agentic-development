@@ -10,21 +10,23 @@ import (
 // QueueStats counts deliveries from time zero, including warmup, at the horizon.
 // Accepted = processed + failed + waiting + in flight. Rejects were never accepted.
 type QueueStats struct {
-	Accepted  int `json:"accepted"`
-	Processed int `json:"processed"`
-	Failed    int `json:"failed"`
-	Rejected  int `json:"rejected"`
-	Waiting   int `json:"waiting"`
-	InFlight  int `json:"inFlight"`
-	Peak      int `json:"peak"`
+	CompletionP99 float64 `json:"completionP99Ms,omitempty"`
+	Accepted      int     `json:"accepted"`
+	Processed     int     `json:"processed"`
+	Failed        int     `json:"failed"`
+	Rejected      int     `json:"rejected"`
+	Waiting       int     `json:"waiting"`
+	InFlight      int     `json:"inFlight"`
+	Peak          int     `json:"peak"`
 }
 
 type broker struct {
-	update  func(*engine)
-	limits  model.QueueParams
-	active  int
-	pending []func()
-	stats   QueueStats
+	completions []time.Duration
+	update      func(*engine)
+	limits      model.QueueParams
+	active      int
+	pending     []func()
+	stats       QueueStats
 }
 
 func newBroker(n model.Node, next []string, hop map[string]time.Duration) (*station, error) {
@@ -52,14 +54,16 @@ func (e *engine) queueStats() map[string]QueueStats {
 		if stats == nil {
 			stats = make(map[string]QueueStats)
 		}
-		stats[id] = st.broker.stats
+		q := st.broker.stats
+		q.CompletionP99 = float64(model.MillisOf(latencyOf(st.broker.completions).P99))
+		stats[id] = q
 	}
 	return stats
 }
 
 // A slot is held through the consumer's downstream response. Dispatch is always
 // scheduled as an event, including zero-delay hops, to avoid recursive drains.
-func (b *broker) offer(e *engine, dispatch func(func(bool))) bool {
+func (b *broker) offer(e *engine, arrival time.Duration, dispatch func(func(bool))) bool {
 	if len(b.pending) >= b.limits.Capacity {
 		if e.clock < e.horizon {
 			b.stats.Rejected++
@@ -69,7 +73,7 @@ func (b *broker) offer(e *engine, dispatch func(func(bool))) bool {
 	if e.clock < e.horizon {
 		b.stats.Accepted++
 	}
-	send := func() { dispatch(func(ok bool) { b.finish(e, ok) }) }
+	send := func() { dispatch(func(ok bool) { b.finish(e, arrival, ok) }) }
 	if b.active < b.limits.InFlight {
 		b.active++
 		send()
@@ -89,10 +93,11 @@ func (b *broker) observe(e *engine) {
 	}
 }
 
-func (b *broker) finish(e *engine, ok bool) {
+func (b *broker) finish(e *engine, arrival time.Duration, ok bool) {
 	if e.clock < e.horizon {
 		if ok {
 			b.stats.Processed++
+			b.completions = append(b.completions, e.clock-arrival)
 		} else {
 			b.stats.Failed++
 		}
@@ -121,7 +126,7 @@ func (e *engine) reject(st *station, req *request) {
 
 func (e *engine) publish(st *station, req *request) {
 	target := st.next[0]
-	accepted := st.broker.offer(e, func(done func(bool)) {
+	accepted := st.broker.offer(e, req.arrived, func(done func(bool)) {
 		msg := &request{op: req.op, arrived: req.arrived, delivery: done}
 		e.schedule(event{at: e.clock + st.hop[target], kind: inTransit, station: target, req: msg})
 	})
@@ -136,8 +141,8 @@ func (e *engine) publish(st *station, req *request) {
 }
 
 func (r *replay) publishMessage(st *station, a attempt, done func(bool)) {
-	accepted := st.broker.offer(r.engine, func(ack func(bool)) {
-		msg := attempt{root: &root{op: a.op, id: a.id, at: r.clock}, number: a.number}
+	accepted := st.broker.offer(r.engine, a.at, func(ack func(bool)) {
+		msg := attempt{root: &root{op: a.op, id: a.id, at: a.at}, number: a.number}
 		r.forward(st, msg, ack)
 	})
 	if !accepted && r.measuring() {

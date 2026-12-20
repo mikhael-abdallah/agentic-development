@@ -224,7 +224,7 @@ function useWorkspace(props: Props) {
   }
   function study(next?: Pair) {
     if (next) {
-      lesson.replace(next, true);
+      lesson.replace(next, !next.prices);
       void lesson.run(next);
     }
     focusStudy(true);

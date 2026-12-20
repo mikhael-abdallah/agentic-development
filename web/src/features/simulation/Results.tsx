@@ -137,6 +137,7 @@ export function QueueResults({ queues, side = "", bottleneck }: Readonly<{ queue
       {bottleneck === id && <p>Delivery slots are the bottleneck. Check worker capacity before raising max in flight.</p>}
       <p>Accepted {q.accepted} · Rejected {q.rejected}</p>
       <p>Processed {q.processed} · Failed {q.failed}</p>
+      {q.completionP99Ms !== undefined && <p>Arrival to consumer completion · p99 {formatLatency(q.completionP99Ms)}</p>}
       <p>Waiting {q.waiting} · In flight {q.inFlight} · Peak waiting {q.peak}</p>
     </div>)}
   </section>;
