@@ -19,7 +19,7 @@ function pipeline(queued: boolean): Topology {
   return { nodes, edges };
 }
 
-export function processingPair(rate: number, rates: Rates): Pair {
+function processingPair(rate: number, rates: Rates): Pair {
   const pair = demo(steady);
   const policy = { ...pair.a.policy, balance: "" };
   return { ...pair, customTopology: true,
