@@ -31,7 +31,7 @@ function Details({ row }: Readonly<{ row: Job }>) {
     ["Finish p99", ms(row.sync) + " ms", ms(row.finish) + " ms"],
     ["Finished", row.done, row.processed],
     ["Rejected", row.failed, row.rejected],
-    ["Unfinished", row.arrivals - row.done - row.failed, row.active + row.waiting],
+    ["Unfinished", row.arrivals - row.done - row.failed, row.arrivals - row.processed - row.rejected],
     ["SQS / mo", "$0.00", money.format(row.fee)],
   ] as const;
   return <div className="learn-cost" aria-live="polite">

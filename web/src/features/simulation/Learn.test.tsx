@@ -257,6 +257,8 @@ it("weighs webhook reply and finish deadlines against the SQS premium", () => {
   expect(screen.getByText("60 req/s")).toBeDefined();
   fireEvent.change(screen.getByLabelText("Finish p99"), { target: { value: "150" } });
   expect(screen.getByText(/Neither option/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: /^120 req/ }));
+  expect(screen.getByRole("row", { name: "Unfinished 92 97" })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: /^30 .*Sync/ }));
   expect(screen.getByText(/Sync meets both/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Compare Cache" }));
