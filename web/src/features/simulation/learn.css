@@ -147,3 +147,9 @@
 @media(max-width:39rem) {
   .traffic-options:has(button:nth-child(4)) { display:grid; grid-template-columns:1fr 1fr }
 }
+.job-limits { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem; margin-bottom:1rem }
+.traffic .job-limits select { display:block; margin:.35rem 0; width:100%; padding:.35rem .15rem }
+.traffic-loads [data-result="Queue"] { color:#65e2ba }
+.traffic-loads [data-result="Over budget"] { color:var(--gold) }
+.traffic .learn-results :is(th,td) { overflow-wrap:anywhere }
+@media(max-width:68rem) { .traffic-topics { flex-wrap:wrap } .traffic-topics button { min-width:5.5rem } }

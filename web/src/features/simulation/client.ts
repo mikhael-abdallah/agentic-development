@@ -33,6 +33,7 @@ interface NodeStats {
  * downstream from having to think about it.
  */
 export type Queues = Record<string, {
+  completionP99Ms?: number;
   accepted: number; processed: number; failed: number; rejected: number; waiting: number; inFlight: number; peak: number;
 }>;
 

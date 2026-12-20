@@ -238,3 +238,28 @@ it("separates the extra worker from the extra service boundary", () => {
   expect(replicas(trafficPair("API workers", 150).a)).toEqual([1]);
   expect(replicas(trafficPair("API workers", 150).b)).toEqual([4]);
 });
+
+it("weighs webhook reply and finish deadlines against the SQS premium", () => {
+  const play = vi.fn();
+  render(<StudyContext.Provider value={play}><Learn /></StudyContext.Provider>);
+  fireEvent.click(screen.getByRole("button", { name: "Compare Queues" }));
+  expect(screen.getByText("80 req/s", { selector: "b" })).toBeDefined();
+  expect(screen.getByText("185.0 ms")).toBeDefined();
+  expect(screen.getByText("5.9 ms")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: /Run 80 req/ }));
+  expect(play).toHaveBeenCalledWith(expect.objectContaining({
+    workload: expect.objectContaining({ rateRps: 80, durationMs: 60000 }),
+    prices: expect.objectContaining({ volume: 210.24 }),
+  }));
+  fireEvent.change(screen.getByLabelText("Extra / mo"), { target: { value: "250" } });
+  expect(screen.getByText(/No tested load favors/)).toBeDefined();
+  expect(screen.getByText(/exceeds the extra monthly budget/)).toBeDefined();
+  fireEvent.change(screen.getByLabelText("Reply p99"), { target: { value: "100" } });
+  expect(screen.getByText("60 req/s")).toBeDefined();
+  fireEvent.change(screen.getByLabelText("Finish p99"), { target: { value: "150" } });
+  expect(screen.getByText(/Neither option/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: /^30 .*Sync/ }));
+  expect(screen.getByText(/Sync meets both/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Compare Cache" }));
+  expect(screen.getByText(/Can a cache buy time/)).toBeDefined();
+});

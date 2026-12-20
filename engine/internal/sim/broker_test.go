@@ -137,3 +137,22 @@ func TestQueueBillingIncludesWarmup(t *testing.T) {
 		t.Fatalf("queue sample: %d offered, %+v", report.QueueArrivals, q)
 	}
 }
+
+func TestQueueCompletionClock(t *testing.T) {
+	t.Parallel()
+	s := webhooks(t)
+	s.Workload.RateRPS = 80
+	s.Workload.Duration = 60000
+	s.Topology.Edges[2].PerCall = 1
+	s.Topology.Nodes[3].Service.QueueCapacity = 100
+	p := sim.Plan{Incident: "none", End: 100, Policy: sim.Policy{Shards: 1}}
+	r := replayOf(t, s.Topology, s.Workload, p)
+	q := r.Queues["jobs"]
+	if r.Total.Arrivals != 4678 || q.Processed != 4677 || q.CompletionP99 < 185 || q.CompletionP99 > 185.1 || r.Total.P99 > 6 {
+		t.Fatalf("wrong client or completion clock: %+v, %+v", r.Total, q)
+	}
+	result, err := sim.Run(s.Topology, s.Workload)
+	if err != nil || result.Queues["jobs"].CompletionP99 < 100 {
+		t.Fatalf("missing Design completion time: %+v, %v", result.Queues, err)
+	}
+}

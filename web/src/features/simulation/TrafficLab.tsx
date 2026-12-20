@@ -1,5 +1,6 @@
 "use client";
 
+import { Processing } from "./Processing";
 import { useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Tradeoff, outcome } from "./Tradeoff";
@@ -46,9 +47,12 @@ const tracks = [
   { name: "Services", options: serviceChoices },
   { name: "Cache", options: ["Cache"] },
   { name: "API workers", options: ["API workers"] },
+  { name: "Queues", options: ["Queues"] },
 ] as const;
 
-function Choices({ change, choose }: Readonly<{ change: Change; choose: (key: Change) => void }>) {
+type Topic = Change | "Queues";
+
+function Choices({ change, choose }: Readonly<{ change: Topic; choose: (key: Topic) => void }>) {
   const track = tracks.find(t => t.options.some(key => key === change));
   return <>
     <div className="learn-toggle traffic-topics">{tracks.map(t =>
@@ -61,11 +65,12 @@ function Choices({ change, choose }: Readonly<{ change: Change; choose: (key: Ch
 }
 
 export function TrafficLab() {
-  const [change, choose] = useState<Change>("Scale up vs out");
+  const [change, choose] = useState<Topic>("Scale up vs out");
   const [limit, setLimit] = useState(100);
   const [row, select] = useState<Sample>(samples[3]);
   const play = useContext(StudyContext);
   const router = useRouter();
+  if (change === "Queues") return <Processing><Choices change={change} choose={choose} /></Processing>;
   const lesson = lessons(change);
   const pair = trafficPair(change, row.rate);
   const services = serviceChoices.some(key => key === change);
