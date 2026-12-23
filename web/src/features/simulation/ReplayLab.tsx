@@ -158,7 +158,7 @@ function LoadControls({ pair, set, examples }: Readonly<Pick<FormProps, "pair" |
       {pair.incident.id !== "expiry" && <Numeric name="End (%)" value={pair.end} min={1} max={100}
         change={end => { set({ ...pair, end }); }} />}
     </div>}
-    <p>{w.operations.map(o => o.name + " " + String(Math.round(o.share * 100)) + "%").join(" · ")}
+    <p>{w.operations.map(o => o.name + " " + String(Math.round(o.share * 1000000) / 10000) + "%").join(" · ")}
       {" · "}{Math.round(w.warmupFraction * 100)}% warmup</p>
   </div>;
 }

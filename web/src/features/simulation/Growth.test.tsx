@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { Differences } from "./Differences";
 import { forecast } from "./compute";
 import { Growth } from "./Growth";
 import { growthPair, stages } from "./growth";
@@ -66,4 +67,10 @@ it("models time-weighted billing separately from shortfalls during scale-out", (
   expect(plan.lambda).toBeCloseTo(25 * 730 * 3600 * (0.0000002 + 0.2 * 0.0000166667));
   expect(forecast(1, 20, 1, 0).cheapest).toBe("Lambda");
   expect(forecast(100, 100, 4, 0).scaled).toBe(plan.scaled);
+});
+
+it("identifies the only policy change in the hot key study", () => {
+  render(<Differences pair={growthPair(stages[3], 500, 10)} examples={false} edit={undefined} />);
+  expect(screen.getByText("1 difference between A and B")).toBeDefined();
+  expect(screen.getByRole("row", {name: "Shard traffic Uniform 25% hot key"})).toBeDefined();
 });
