@@ -22,6 +22,7 @@ type Plan struct {
 }
 
 type Policy struct {
+	Uniform  bool   `json:"uniform,omitempty"`
 	Balance  string `json:"balance"`
 	Retry    string `json:"retry"`
 	Breaker  bool   `json:"breaker"`
@@ -47,6 +48,8 @@ type Frame struct {
 }
 
 type Report struct {
+	Endpoints map[string]*EndpointStats `json:"endpoints,omitempty"`
+
 	// QueueArrivals includes warmup, matching the window of Queues.
 	QueueArrivals int `json:"queueArrivals,omitempty"`
 
@@ -89,7 +92,7 @@ func (p Policy) validate() error {
 	if p.Shards < 1 || p.Shards > 16 || p.Inflight < 0 || p.Inflight > 100000 || p.HedgeMS < 0 || p.HedgeMS > 5000 {
 		return errors.New("use 1–16 shards, 0–100000 in flight and a 0–5000 ms hedge delay")
 	}
-	if p.Balance != "" && p.Balance != "hash" && !model.Algorithm(p.Balance).Valid() {
+	if p.Balance == string(model.ByOperation) || p.Balance != "" && p.Balance != "hash" && !model.Algorithm(p.Balance).Valid() {
 		return errors.New("unknown balancing strategy")
 	}
 	if !slices.Contains([]string{"", "immediate", "backoff"}, p.Retry) {
@@ -213,6 +216,7 @@ func (r *replay) runReplay() (Report, error) {
 		r.result.Total.Util = max(r.result.Total.Util, 100*sum/float64(r.horizon-r.measureFrom))
 	}
 	r.result.Queues = r.queueStats()
+	r.finishEndpoints()
 	r.aggregate()
 	r.finishCohort()
 	r.selectTail()

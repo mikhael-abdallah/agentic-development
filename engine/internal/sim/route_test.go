@@ -32,7 +32,7 @@ func balancer(algorithm model.Algorithm, loads ...int) (*engine, *station) {
 func routes(e *engine, lb *station, n int) []string {
 	picked := make([]string, 0, n)
 	for range n {
-		picked = append(picked, e.route(lb))
+		picked = append(picked, e.route(lb, ""))
 	}
 	return picked
 }
@@ -63,7 +63,7 @@ func TestRoundRobinIgnoresHowBusyANodeIs(t *testing.T) {
 func TestLeastConnectionsPicksTheIdlestNode(t *testing.T) {
 	t.Parallel()
 	e, lb := balancer(model.LeastConnections, 3, 1, 2)
-	if got := e.route(lb); got != "s1" {
+	if got := e.route(lb, ""); got != "s1" {
 		t.Errorf("least connections picked %q, want the idlest node s1", got)
 	}
 }
@@ -75,7 +75,7 @@ func TestLeastConnectionsCountsTheQueueToo(t *testing.T) {
 	t.Parallel()
 	e, lb := balancer(model.LeastConnections, 0, 2)
 	e.stations["s0"].waiting = make([]*request, 5)
-	if got := e.route(lb); got != "s1" {
+	if got := e.route(lb, ""); got != "s1" {
 		t.Errorf("least connections picked %q, want s1: s0 has five requests queued", got)
 	}
 }
@@ -86,7 +86,7 @@ func TestLeastConnectionsCountsTheQueueToo(t *testing.T) {
 func TestLeastConnectionsBreaksTiesByOrder(t *testing.T) {
 	t.Parallel()
 	e, lb := balancer(model.LeastConnections, 2, 2, 2)
-	if got := e.route(lb); got != "s0" {
+	if got := e.route(lb, ""); got != "s0" {
 		t.Errorf("least connections picked %q on an all-square tie, want s0", got)
 	}
 }
@@ -121,7 +121,7 @@ func TestRandomChoiceRepeatsForASeed(t *testing.T) {
 func TestOneDownstreamNeedsNoAlgorithm(t *testing.T) {
 	t.Parallel()
 	e := &engine{stations: make(map[string]*station)}
-	if got := e.route(&station{id: "api", next: []string{"db"}}); got != "db" {
+	if got := e.route(&station{id: "api", next: []string{"db"}}, ""); got != "db" {
 		t.Errorf("route() with a single downstream = %q, want %q", got, "db")
 	}
 }

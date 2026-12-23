@@ -1,5 +1,6 @@
 "use client";
 
+import { Growth } from "./Growth";
 import { Processing } from "./Processing";
 import { useContext, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -48,9 +49,10 @@ const tracks = [
   { name: "Cache", options: ["Cache"] },
   { name: "API workers", options: ["API workers"] },
   { name: "Queues", options: ["Queues"] },
+  { name: "Evolution", options: ["Evolution"] },
 ] as const;
 
-type Topic = Change | "Queues";
+type Topic = Change | "Queues" | "Evolution";
 
 function Choices({ change, choose }: Readonly<{ change: Topic; choose: (key: Topic) => void }>) {
   const track = tracks.find(t => t.options.some(key => key === change));
@@ -70,6 +72,7 @@ export function TrafficLab() {
   const [row, select] = useState<Sample>(samples[3]);
   const play = useContext(StudyContext);
   const router = useRouter();
+  if (change === "Evolution") return <Growth><Choices change={change} choose={choose} /></Growth>;
   if (change === "Queues") return <Processing><Choices change={change} choose={choose} /></Processing>;
   const lesson = lessons(change);
   const pair = trafficPair(change, row.rate);

@@ -115,6 +115,9 @@ func newEngine(t model.Topology, w model.Workload) (*engine, error) {
 		stations[n.ID] = st
 	}
 
+	if err := bindRoutes(stations, w); err != nil {
+		return nil, err
+	}
 	client, _ := t.Client() // Validate guarantees exactly one
 	out := t.Downstream(client.ID)
 	if len(out) == 0 {
@@ -143,11 +146,13 @@ func newEngine(t model.Topology, w model.Workload) (*engine, error) {
 // service times and an even arrival stream they all spread load the same way.
 // The reason a design picks one is what happens when that stops being true,
 // so what matters here is that each is faithful about which node it prefers.
-func (e *engine) route(st *station) string {
+func (e *engine) route(st *station, op string) string {
 	if len(st.next) == 1 {
 		return st.next[0]
 	}
 	switch st.algorithm {
+	case model.ByOperation:
+		return st.routes[op]
 	case model.RoundRobin:
 		next := st.next[st.rotation%len(st.next)]
 		st.rotation++
@@ -303,7 +308,7 @@ func (e *engine) finish(id string, server int, req *request) {
 	if len(st.next) == 0 || e.answered(st, req) {
 		e.complete(req)
 	} else {
-		next := e.route(st)
+		next := e.route(st, req.op.Name)
 		e.handOn(next, req, st.hop[next])
 	}
 	e.accrue(st)

@@ -123,6 +123,8 @@ function Architecture({ pair, set, topology, positions, workload, examples, side
     </label>}
     {arm.topology.nodes.some(n => n.database) && <label><input type="checkbox" checked={!!arm.largeDatabase}
       onChange={e => { change({ largeDatabase: e.target.checked }); }} /> db.m6g.xlarge pricing (2× rate, no automatic speed change)</label>}
+    {arm.topology.nodes.some(n => n.loadBalancer?.algorithm === "byOperation") && <p>Operation routes take priority over load balancing.</p>}
+    {arm.policy.shards > 1 && <label><input type="checkbox" checked={arm.policy.uniform ?? false} onChange={e => { change({policy:{...arm.policy,uniform:e.target.checked}}); }} /> Uniform shard traffic (otherwise 25% favor one key)</label>}
     <Strategies policy={arm.policy} edit={patch => { change({ policy: { ...arm.policy, ...patch } }); }} />
     <p>Zero disables the in-flight cap or read hedge. The breaker opens for 1 s after five failures.</p>
     <button type="button" className="rp-link" onClick={() => { set({ ...pair, customTopology: true, b: pair.a }); }}>Copy A to B</button>

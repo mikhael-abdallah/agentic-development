@@ -65,7 +65,7 @@ function ideas(pair: Pair, pressure: Pressure[]) {
   if (!policy.coalesce && nodes.some(n => n.cache)) {
     add("Coalesce misses to reduce duplicate reads", { ...a, policy: { ...policy, coalesce: true } });
   }
-  if (policy.balance !== "leastConnections" && nodes.some(n => n.loadBalancer && (policy.balance || n.loadBalancer.algorithm !== "leastConnections"))) {
+  if (policy.balance !== "leastConnections" && nodes.some(n => n.loadBalancer && n.loadBalancer.algorithm !== "byOperation" && (policy.balance || n.loadBalancer.algorithm !== "leastConnections"))) {
     add("Least connections to spread active traffic", { ...a, policy: { ...policy, balance: "leastConnections" } });
   }
   return options.slice(0, 5);

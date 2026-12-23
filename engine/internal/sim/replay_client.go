@@ -35,6 +35,7 @@ func (r *replay) offer(q *root) {
 	r.beginTrace(q)
 	if r.measuring() {
 		r.result.Frames[r.index(r.clock)].Arrivals++
+		r.endpoint(q.op.Name).Arrivals++
 	}
 	if limit := r.plan.Policy.Inflight; limit > 0 && r.pendingRoots >= limit {
 		if r.measuring() {
@@ -133,6 +134,7 @@ func (r *replay) settle(q *root, ok bool) {
 
 func (r *replay) record(q *root, ok bool) {
 	r.finishTrace(q, ok)
+	r.endpointResult(q, ok)
 	r.outcome(q, ok)
 	if !r.measuring() {
 		return

@@ -108,7 +108,11 @@ func (r *replay) setup(t model.Topology) {
 func (r *replay) selectPool(st *station, a attempt) *pool {
 	group := r.pools[st.id]
 	count := len(st.slots)
-	offset := mix(a.key()) % uint64(len(group)/count) * uint64(count)
+	key := a.key()
+	if r.plan.Policy.Uniform {
+		key = a.id
+	}
+	offset := mix(key) % uint64(len(group)/count) * uint64(count)
 	primary := group[offset]
 	var best *pool
 	if !primary.vulnerable || !r.during() {
@@ -205,6 +209,9 @@ func (r *replay) cost(st *station, a attempt) time.Duration {
 }
 
 func (r *replay) pick(st *station, a attempt) string {
+	if st.routes != nil {
+		return st.routes[a.op.Name]
+	}
 	policy := r.plan.Policy.Balance
 	if policy == "" {
 		policy = string(st.algorithm)

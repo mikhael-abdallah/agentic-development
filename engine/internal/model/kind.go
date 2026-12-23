@@ -164,12 +164,13 @@ const (
 	RoundRobin       Algorithm = "roundRobin"
 	LeastConnections Algorithm = "leastConnections"
 	RandomChoice     Algorithm = "random"
+	ByOperation      Algorithm = "byOperation"
 )
 
 // Valid reports whether a is an algorithm this package knows.
 func (a Algorithm) Valid() bool {
 	switch a {
-	case RoundRobin, LeastConnections, RandomChoice:
+	case RoundRobin, LeastConnections, RandomChoice, ByOperation:
 		return true
 	default:
 		return false

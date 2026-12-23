@@ -15,7 +15,7 @@
 export const NODE_KINDS = ["client", "loadBalancer", "service", "queue", "cache", "database"] as const;
 export type NodeKind = (typeof NODE_KINDS)[number];
 
-export const ALGORITHMS = ["roundRobin", "leastConnections", "random"] as const;
+export const ALGORITHMS = ["roundRobin", "leastConnections", "random", "byOperation"] as const;
 export type Algorithm = (typeof ALGORITHMS)[number];
 
 /**

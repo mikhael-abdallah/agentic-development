@@ -17,6 +17,7 @@ export const incidents = [
 
 export type Incident = (typeof incidents)[number];
 export interface Policy {
+  uniform?: boolean;
   balance: string;
   retry: string;
   coalesce: boolean;
@@ -74,6 +75,7 @@ export interface Trace {
 }
 
 export interface Report {
+  endpoints?: Record<string, Pick<Frame, "arrivals" | "completed" | "failed" | "p99">>;
   queueArrivals?: number;
   queues?: Queues;
   trace?: Trace;
