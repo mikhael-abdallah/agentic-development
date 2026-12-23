@@ -67,7 +67,8 @@ describe("Inspector", () => {
 
   it("offers every strategy the engine knows", () => {
     render(<Inspector node={newNode("loadBalancer", "lb")} operations={OPERATIONS} wiring={NO_WIRING} onChange={vi.fn()} onRemove={vi.fn()} />);
-    expect(screen.getAllByRole("option")).toHaveLength(3);
+    expect(screen.getAllByRole("option")).toHaveLength(4);
+    expect(screen.getByRole("option", { name: "by operation" })).toBeDefined();
   });
 
   it("renames a component, and says the name changes nothing else", () => {

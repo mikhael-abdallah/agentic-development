@@ -1,7 +1,7 @@
 .traffic-topics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
 .growth-stages,.growth-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; margin:1rem 0 }
-.growth-stages button { text-align:left; background:#1c1e24; padding:.7rem; border-radius:.55rem; font-size:.87rem; border:1px solid var(--rim) }
-.growth-stages button:hover,.growth-stages button[aria-pressed=true] { border-color:var(--gold); color:var(--gold); background:#28241d }
+.growth .growth-stages button { text-align:left; background:#1c1e24; padding:.7rem; border-radius:.55rem; font-size:.87rem; border:1px solid var(--rim) }
+.growth .growth-stages button:hover,.growth .growth-stages button[aria-pressed=true] { border-color:var(--gold); color:var(--gold); background:#28241d }
 .growth-fields select { display:block; width:100%; margin:.4rem 0 0 }
 .growth .learn-cost-pair,.growth .learn-run,.growth .learn-results aside { margin-top:1.1rem }
 .growth .learn-results aside { background:#101114; padding:.9rem; border-radius:.6rem }

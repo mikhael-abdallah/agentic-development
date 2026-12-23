@@ -15,10 +15,9 @@ it.each(stages)("preserves the $title comparison when shared", stage => {
   expect(copy.workload).toEqual(pair.workload);
   expect(copy.b.policy).toEqual(pair.b.policy);
   expect(copy.b.topology).toEqual(pair.b.topology);
-  if (stage.kind === "services") {
-    for (const arm of [pair.a, pair.b]) {
-      expect(arm.topology.nodes.reduce((sum, n) => sum + (n.service?.instances ?? 0), 0)).toBe(8);
-    }
+  const expected = stage.kind === "services" ? 8 : 12;
+  for (const arm of [pair.a, pair.b]) {
+    expect(arm.topology.nodes.reduce((sum, n) => sum + (n.service?.instances ?? 0), 0)).toBe(expected);
   }
 });
 
