@@ -18,6 +18,7 @@ import (
 // the constructors below the only place in the engine that has to know what a
 // NodeKind is.
 type station struct {
+	routes map[string]string
 	broker *broker
 	id     string
 	// Hash once during replay setup, outside the per-request path.

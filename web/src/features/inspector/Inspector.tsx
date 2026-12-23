@@ -155,6 +155,7 @@ function Balancer({ params, onParams }: BalancerProps) {
           </select>
         )}
       </Row>
+      {params.algorithm === "byOperation" && <p>Define each workload operation in exactly one directly connected service API. These routes take priority over replay balancing.</p>}
       <Numbers subject={params} fields={LOAD_BALANCER_FIELDS} onChange={onParams} />
     </>
   );

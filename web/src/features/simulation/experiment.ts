@@ -60,7 +60,7 @@ const nodes = [
 ];
 const edge = shape({ from: id, to: id, transport: optional(string), perCallMs: optional(duration) });
 const policy = shape({
-  balance: choice("", ...ALGORITHMS, "hash"), retry: choice("", "immediate", "backoff"),
+  uniform: optional(bool), balance: choice("", "leastConnections", "random", "roundRobin", "hash"), retry: choice("", "immediate", "backoff"),
   breaker: bool, coalesce: bool, hedgeMs: natural, inflight: natural, shards: count,
 });
 const coordinate: Rule = value => typeof value === "number" && Math.abs(value) <= 1_000_000;

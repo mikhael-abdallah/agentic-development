@@ -1,4 +1,5 @@
 import { Waterfall } from "./Waterfall";
+import { EndpointTable } from "./EndpointTable";
 import { useState } from "react";
 import { CostComparison } from "./CostComparison";
 import type { Arm, Pair, Report } from "./replay";
@@ -155,6 +156,7 @@ export function ReplayCharts(results: Readonly<Results>) {
   const { a, pair } = results;
   const time = index === null ? undefined : a.frames.at(index)?.time;
   return <>
+    {a.endpoints && <details className="cost"><summary>Results by operation</summary><EndpointTable a={a} b={results.b} /></details>}
     <div className="rp-legend">
       <span className="rp-a">A · {description(pair.a)}</span>
       <span className="rp-b">B · {description(pair.b)}</span>

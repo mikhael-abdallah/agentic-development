@@ -48,6 +48,7 @@ export function algorithmLabel(algorithm: Algorithm): string {
       return "round robin";
     case "leastConnections":
       return "least connections";
+    case "byOperation": return "by operation";
     case "random":
       return "random";
   }
